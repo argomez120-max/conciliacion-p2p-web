@@ -36,9 +36,9 @@ export class Documentos implements OnInit {
   filtroOrden = '';
 
   readonly ejemplos = [
-    { nombre: '22952557221590269952_3052388840203_F.jpg', que: 'DPI frente' },
-    { nombre: '22952557221590269952_3052388840203_R.jpg', que: 'DPI reverso' },
-    { nombre: '22952557221590269952_3052388840203_D.jpg', que: 'Comprobante de depósito' },
+    { nombre: '22950000000000000001_1234567890101_F.jpg', que: 'DPI frente' },
+    { nombre: '22950000000000000001_1234567890101_R.jpg', que: 'DPI reverso' },
+    { nombre: '22950000000000000001_1234567890101_D.jpg', que: 'Comprobante de depósito' },
   ];
 
   ngOnInit() {

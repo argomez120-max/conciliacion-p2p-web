@@ -122,6 +122,22 @@ export class Saldos implements OnInit {
   readonly alto = 220;
   readonly margen = { izq: 70, der: 20, arriba: 15, abajo: 30 };
 
+  /** Día bajo el mouse en la gráfica (null = ninguno). */
+  marcado = signal<number | null>(null);
+
+  /** Datos del tooltip: fecha, saldo, cambio contra el día anterior y dónde dibujar la caja. */
+  tooltip = computed(() => {
+    const g = this.grafica();
+    const i = this.marcado();
+    if (!g || i === null || !g.puntos[i]) return null;
+    const p = g.puntos[i];
+    const ancho = 170, alto = 58;
+    // La caja va a la derecha del punto; si no cabe, a la izquierda. Arriba del punto si hay espacio.
+    const cajaX = p.x + 12 + ancho > this.ancho ? p.x - 12 - ancho : p.x + 12;
+    const cajaY = Math.max(p.y - alto - 8, 2);
+    return { x: p.x, fecha: p.fecha, valor: p.valor, cambio: i > 0 ? p.valor - g.puntos[i - 1].valor : null, cajaX, cajaY };
+  });
+
   grafica = computed(() => {
     const h = this.historial();
     if (!h.length) return null;
@@ -130,7 +146,13 @@ export class Saldos implements OnInit {
     const alto = this.alto - this.margen.arriba - this.margen.abajo;
     const x = (i: number) => this.margen.izq + (h.length === 1 ? w / 2 : (i * w) / (h.length - 1));
     const y = (v: number) => this.margen.arriba + alto - (v / max) * alto;
-    const puntos = h.map((p, i) => ({ x: x(i), y: y(p.total_gtq), fecha: p.fecha, valor: p.total_gtq }));
+    const base = h.map((p, i) => ({ x: x(i), y: y(p.total_gtq), fecha: p.fecha, valor: p.total_gtq }));
+    // Cada punto tiene una zona invisible (de la mitad al punto anterior a la mitad al siguiente) para el tooltip
+    const puntos = base.map((p, i) => {
+      const ini = i === 0 ? this.margen.izq : (base[i - 1].x + p.x) / 2;
+      const fin = i === base.length - 1 ? this.ancho - this.margen.der : (p.x + base[i + 1].x) / 2;
+      return { ...p, zonaX: ini, zonaAncho: Math.max(fin - ini, 1) };
+    });
     return {
       linea: puntos.map((p) => `${p.x},${p.y}`).join(' '),
       area: `${puntos[0].x},${y(0)} ${puntos.map((p) => `${p.x},${p.y}`).join(' ')} ${puntos.at(-1)!.x},${y(0)}`,

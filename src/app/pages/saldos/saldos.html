@@ -102,15 +102,35 @@
       </select>
     </div>
     @if (grafica(); as g) {
-      <svg [attr.viewBox]="'0 0 ' + ancho + ' ' + alto" class="w-full h-auto" role="img" aria-label="Total en bancos por día">
+      <svg [attr.viewBox]="'0 0 ' + ancho + ' ' + alto" class="w-full h-auto" role="img" aria-label="Total en bancos por día"
+           (mouseleave)="marcado.set(null)">
         @for (gu of g.guias; track $index) {
           <line [attr.x1]="margen.izq" [attr.x2]="ancho - margen.der" [attr.y1]="gu.y" [attr.y2]="gu.y" class="stroke-slate-200" stroke-dasharray="4 4" />
           <text [attr.x]="margen.izq - 8" [attr.y]="gu.y + 4" text-anchor="end" class="fill-slate-400 text-[11px]">Q{{ gu.texto | number: '1.0-0' }}</text>
         }
         <polygon [attr.points]="g.area" class="fill-emerald-100" />
         <polyline [attr.points]="g.linea" fill="none" class="stroke-emerald-600" stroke-width="2.5" />
-        @for (p of g.puntos; track p.fecha) {
-          <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4" class="fill-emerald-600"><title>{{ p.fecha }}: Q{{ p.valor | number: '1.2-2' }}</title></circle>
+        @for (p of g.puntos; track p.fecha; let i = $index) {
+          <circle [attr.cx]="p.x" [attr.cy]="p.y" [attr.r]="marcado() === i ? 6 : 4" class="fill-emerald-600" [class.stroke-white]="marcado() === i" stroke-width="2" />
+        }
+        <!-- Zonas invisibles para pasar el mouse (o tocar en el celular) sobre cada día -->
+        @for (p of g.puntos; track p.fecha; let i = $index) {
+          <rect [attr.x]="p.zonaX" [attr.y]="margen.arriba" [attr.width]="p.zonaAncho" [attr.height]="alto - margen.arriba - margen.abajo"
+                fill="transparent" class="cursor-pointer" (mouseenter)="marcado.set(i)" (click)="marcado.set(i)" />
+        }
+        <!-- Tooltip con el saldo del día -->
+        @if (tooltip(); as t) {
+          <line [attr.x1]="t.x" [attr.x2]="t.x" [attr.y1]="margen.arriba" [attr.y2]="alto - margen.abajo" class="stroke-emerald-600 pointer-events-none" stroke-dasharray="3 3" />
+          <g class="pointer-events-none" [attr.transform]="'translate(' + t.cajaX + ',' + t.cajaY + ')'">
+            <rect width="170" height="58" rx="8" class="fill-slate-900" opacity="0.92" />
+            <text x="12" y="19" class="fill-slate-300 text-[11px]">{{ t.fecha | date: 'EEEE dd/MM/yyyy' }}</text>
+            <text x="12" y="38" class="fill-white text-[15px] font-bold">Q{{ t.valor | number: '1.2-2' }}</text>
+            @if (t.cambio !== null) {
+              <text x="12" y="52" class="text-[10px]" [class]="t.cambio >= 0 ? 'fill-emerald-300' : 'fill-red-300'">
+                {{ t.cambio >= 0 ? '+' : '−' }}Q{{ (t.cambio < 0 ? -t.cambio : t.cambio) | number: '1.2-2' }} vs. saldo anterior
+              </text>
+            }
+          </g>
         }
         @for (e of g.etiquetas; track e.fecha) {
           <text [attr.x]="e.x" [attr.y]="alto - 8" text-anchor="middle" class="fill-slate-500 text-[11px]">{{ e.fecha | date: 'dd/MM' }}</text>

@@ -42,3 +42,28 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Configuración local y llaves: NUNCA se suben
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Archivos de datos que no deben subirse
+*.xlsx
+*.xls
+*.csv
+*.pdf
+/uploads
+desktop.ini
+
+# Base de datos y respaldos: nunca en este repositorio
+*.sql
+*.dump
+*.sql.gz
+*.zip
+*.7z
+respaldos/
+backups/
+/.angular
