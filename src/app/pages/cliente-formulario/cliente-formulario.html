@@ -1,0 +1,100 @@
+<div class="max-w-4xl mx-auto space-y-6">
+  <a [routerLink]="esNuevo ? '/clientes' : ['/clientes', dpi()]" class="text-sm text-slate-500 hover:underline">← Volver</a>
+
+  <div>
+    <h1 class="titulo">{{ esNuevo ? 'Nuevo cliente' : 'Editar cliente' }}</h1>
+    <p class="subtitulo">Lo del DPI se llena solo con la foto. Lo de "Perfil" hay que preguntárselo al cliente.</p>
+  </div>
+
+  <!-- 1. DPI -->
+  <div class="card space-y-4">
+    <p class="font-semibold">1. Datos del DPI</p>
+    <div class="grid gap-4 md:grid-cols-3">
+      @if (esNuevo) {
+        <div>
+          <label class="label" for="dpi">{{ esPasaporte ? 'No. de pasaporte *' : 'DPI (CUI) *' }}</label>
+          <input id="dpi" class="input font-mono" [attr.maxlength]="esPasaporte ? 20 : 13" [(ngModel)]="f.dpi" [class.border-red-500]="!dpiCorrecto" />
+          @if (!dpiCorrecto) { <p class="text-xs text-red-600 mt-1">{{ esPasaporte ? 'Pasaporte no válido' : 'DPI no válido' }}</p> }
+        </div>
+      }
+      <div class="md:col-span-2">
+        <label class="label" for="nombre">Nombre completo *</label>
+        <input id="nombre" class="input" [(ngModel)]="f.nombreCompleto" />
+      </div>
+      <div>
+        <label class="label" for="tipo">Documento</label>
+        <select id="tipo" class="input" [(ngModel)]="f.tipoDpi">
+          <option value="GUATEMALTECO">Guatemalteco</option>
+          <option value="EXTRANJERO_DOMICILIADO">Extranjero domiciliado</option>
+          <option value="PASAPORTE">Pasaporte</option>
+        </select>
+      </div>
+      <div><label class="label" for="fn">Fecha de nacimiento</label><input id="fn" type="date" class="input" [(ngModel)]="f.fechaNacimiento" /></div>
+      <div>
+        <label class="label" for="sexo">Sexo</label>
+        <select id="sexo" class="input" [(ngModel)]="f.sexo"><option value="">—</option><option value="M">Masculino</option><option value="F">Femenino</option></select>
+      </div>
+      <div><label class="label" for="nac">Nacionalidad (3 letras)</label><input id="nac" class="input uppercase" maxlength="3" [(ngModel)]="f.nacionalidad" /></div>
+      <div><label class="label" for="pn">País de nacimiento</label><input id="pn" class="input uppercase" maxlength="3" [(ngModel)]="f.paisNacimiento" /></div>
+      <div><label class="label" for="ln">Lugar de nacimiento</label><input id="ln" class="input" [(ngModel)]="f.lugarNacimiento" /></div>
+      <div><label class="label" for="vec">Vecindad</label><input id="vec" class="input" [(ngModel)]="f.vecindad" /></div>
+      <div>
+        <label class="label" for="ec">Estado civil</label>
+        <select id="ec" class="input" [(ngModel)]="f.estadoCivil">
+          <option value="">—</option><option>SOLTERO</option><option>CASADO</option><option>UNIDO</option><option>DIVORCIADO</option><option>VIUDO</option>
+        </select>
+      </div>
+      <div><label class="label" for="serie">No. de serie</label><input id="serie" class="input font-mono" [(ngModel)]="f.numeroSerieDpi" /></div>
+      <div><label class="label" for="em">Fecha de emisión</label><input id="em" type="date" class="input" [(ngModel)]="f.fechaEmision" /></div>
+      <div><label class="label" for="ve">Fecha de vencimiento</label><input id="ve" type="date" class="input" [(ngModel)]="f.fechaVencimiento" /></div>
+    </div>
+  </div>
+
+  <!-- 2. Contacto -->
+  <div class="card space-y-4">
+    <p class="font-semibold">2. Contacto</p>
+    <div class="grid gap-4 md:grid-cols-3">
+      <div><label class="label" for="nit">NIT</label><input id="nit" class="input" [(ngModel)]="f.nit" placeholder="CF si no tiene" /></div>
+      <div><label class="label" for="tel">Teléfono</label><input id="tel" class="input" [(ngModel)]="f.telefono" /></div>
+      <div><label class="label" for="correo">Correo</label><input id="correo" type="email" class="input" [(ngModel)]="f.correo" /></div>
+      <div class="md:col-span-3"><label class="label" for="dir">Dirección de residencia</label><input id="dir" class="input" [(ngModel)]="f.direccion" /></div>
+    </div>
+  </div>
+
+  <!-- 3. Perfil -->
+  <div class="card space-y-4">
+    <p class="font-semibold">3. Perfil (pregúntale al cliente)</p>
+    <div class="grid gap-4 md:grid-cols-2">
+      <div><label class="label" for="act">¿A qué se dedica?</label><input id="act" class="input" [(ngModel)]="f.actividadEconomica" /></div>
+      <div><label class="label" for="trab">¿Dónde trabaja?</label><input id="trab" class="input" [(ngModel)]="f.lugarTrabajo" /></div>
+      <div><label class="label" for="of">¿De dónde viene el dinero?</label><input id="of" class="input" [(ngModel)]="f.origenFondos" /></div>
+      <div><label class="label" for="prop">¿Para qué compra USDT?</label><input id="prop" class="input" [(ngModel)]="f.propositoRelacion" /></div>
+      <div><label class="label" for="perfil">¿Cuánto piensa mover al mes? (Q)</label><input id="perfil" type="number" class="input" [(ngModel)]="f.perfilMensualGtq" /></div>
+    </div>
+  </div>
+
+  <!-- 4. Cumplimiento -->
+  <div class="card space-y-4">
+    <p class="font-semibold">4. Cumplimiento</p>
+    <div class="grid gap-4 md:grid-cols-2">
+      <div>
+        <label class="label" for="pep">¿Es PEP? (persona expuesta políticamente)</label>
+        <select id="pep" class="input" [(ngModel)]="f.esPep"><option [ngValue]="null">Sin preguntar</option><option [ngValue]="false">No</option><option [ngValue]="true">Sí</option></select>
+      </div>
+      <div>
+        <label class="label" for="vpep">¿Familiar o socio de un PEP?</label>
+        <select id="vpep" class="input" [(ngModel)]="f.vinculadoPep"><option [ngValue]="null">Sin preguntar</option><option [ngValue]="false">No</option><option [ngValue]="true">Sí</option></select>
+      </div>
+      <label class="flex items-center gap-2 text-sm">
+        <input type="checkbox" class="h-4 w-4 accent-emerald-600" [(ngModel)]="f.verificadoListas" /> Lo revisé en listas de sanciones
+      </label>
+      <div><label class="label" for="fv">Fecha de la revisión</label><input id="fv" type="date" class="input" [(ngModel)]="f.fechaVerificacion" /></div>
+      <div class="md:col-span-2"><label class="label" for="obs">Observaciones</label><textarea id="obs" rows="2" class="input" [(ngModel)]="f.observaciones"></textarea></div>
+    </div>
+  </div>
+
+  <div class="flex justify-end gap-2">
+    <a [routerLink]="esNuevo ? '/clientes' : ['/clientes', dpi()]" class="btn-secundario">Cancelar</a>
+    <button class="btn-primario" (click)="guardar()" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar cliente' }}</button>
+  </div>
+</div>

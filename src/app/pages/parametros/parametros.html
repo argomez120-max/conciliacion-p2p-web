@@ -1,0 +1,31 @@
+<div class="max-w-3xl mx-auto space-y-6">
+  <div>
+    <h1 class="titulo">Configuración</h1>
+    <p class="subtitulo">Tus datos para el formato de origen de fondos, desde qué día llevas control, alertas y facturación.</p>
+  </div>
+
+  @for (g of grupos; track g) {
+    <div class="card space-y-4">
+      <p class="font-semibold">{{ g }}</p>
+      @for (p of delGrupo(g); track p.clave) {
+        <div class="grid gap-2 md:grid-cols-[1fr_12rem_auto] items-end">
+          <div>
+            <p class="text-sm font-semibold">{{ info(p.clave).titulo }}</p>
+            <p class="text-xs text-slate-500">{{ info(p.clave).ayuda }}</p>
+          </div>
+          @if (info(p.clave).opciones; as ops) {
+            <select class="input" [(ngModel)]="valores[p.clave]">
+              @for (o of ops; track o) { <option [value]="o">{{ o }}</option> }
+            </select>
+          } @else if (info(p.clave).fecha) {
+            <input type="date" class="input" [(ngModel)]="valores[p.clave]" />
+          } @else {
+            <input class="input" [class.text-right]="!esTexto(p.clave)" [(ngModel)]="valores[p.clave]" (keyup.enter)="guardar(p)" />
+          }
+          <button class="btn-primario" (click)="guardar(p)" [disabled]="!cambio(p)">Guardar</button>
+        </div>
+      }
+
+    </div>
+  }
+</div>

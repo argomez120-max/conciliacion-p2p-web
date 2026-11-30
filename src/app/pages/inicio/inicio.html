@@ -1,0 +1,71 @@
+<div class="max-w-5xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="titulo">Mi día</h1>
+      <p class="subtitulo">Sigue los 4 pasos en orden. Cuando todo esté en verde, terminaste.</p>
+    </div>
+    <div>
+      <label class="label" for="fecha">Día</label>
+      <input id="fecha" type="date" class="input" [(ngModel)]="fecha" (change)="cargar()" />
+    </div>
+  </div>
+
+  <!-- Pasos -->
+  <div class="grid gap-4 md:grid-cols-2">
+    @for (p of pasos(); track p.numero) {
+      <div class="card flex gap-4" [class.border-emerald-300]="p.listo">
+        <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-lg font-bold"
+             [class]="p.listo ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'">
+          {{ p.listo ? '✓' : p.numero }}
+        </div>
+        <div class="flex-1">
+          <p class="font-semibold">{{ p.titulo }}</p>
+          <p class="text-sm text-slate-500 mb-3">{{ p.detalle }}</p>
+          <a [routerLink]="p.ruta" [class]="p.listo ? 'btn-secundario' : 'btn-primario'">{{ p.boton }}</a>
+        </div>
+      </div>
+    } @empty {
+      @if (cargando()) {
+        <p class="text-slate-500">Cargando…</p>
+      }
+    }
+  </div>
+
+  <!-- Números del día -->
+  @if (resumen(); as r) {
+    <div>
+      <h2 class="font-semibold text-slate-700 mb-3">Números del día</h2>
+      <div class="grid gap-4 grid-cols-2 md:grid-cols-5">
+        <div class="card">
+          <p class="subtitulo">Vendiste</p>
+          <p class="text-xl font-bold">Q{{ r.ventas_gtq | number: '1.2-2' }}</p>
+          <p class="text-xs text-slate-500">{{ r.numero_ventas }} venta(s) · {{ r.usdt_vendidos | number: '1.2-2' }} USDT</p>
+        </div>
+        <div class="card">
+          <p class="subtitulo">Compraste</p>
+          <p class="text-xl font-bold">Q{{ r.compras_gtq | number: '1.2-2' }}</p>
+          <p class="text-xs text-slate-500">{{ r.usdc_comprados | number: '1.2-2' }} USDC</p>
+        </div>
+        <div class="card">
+          <p class="subtitulo">Ganancia neta</p>
+          <p class="text-xl font-bold" [class.text-red-600]="r.utilidad_neta < 0" [class.text-emerald-700]="r.utilidad_neta >= 0">
+            Q{{ r.utilidad_neta | number: '1.2-2' }}
+          </p>
+          @if (r.ventas_sin_tasa) { <a routerLink="/ventas" class="text-xs text-amber-700 hover:underline">{{ r.ventas_sin_tasa }} venta(s) sin tasa de compra →</a> }
+        </div>
+        @if (porAplicar(); as p) {
+          <div class="card">
+            <p class="subtitulo">Saldo por aplicar</p>
+            <p class="text-xl font-bold">{{ p.usdt | number: '1.2-2' }} USDT</p>
+            <p class="text-xs text-slate-500">compraste {{ p.compras_usdc | number: '1.2-2' }} − vendiste {{ p.ventas_usdt | number: '1.2-2' }}</p>
+          </div>
+        }
+        <div class="card">
+          <p class="subtitulo">A facturar</p>
+          <p class="text-xl font-bold">Q{{ r.total_a_facturar | number: '1.2-2' }}</p>
+          <p class="text-xs text-slate-500">IVA Q{{ r.iva | number: '1.2-2' }}</p>
+        </div>
+      </div>
+    </div>
+  }
+</div>

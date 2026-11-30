@@ -1,0 +1,69 @@
+<div class="min-h-screen md:flex">
+  <!-- Barra superior en celular -->
+  <header class="md:hidden print:hidden flex items-center justify-between bg-slate-900 text-white px-4 py-3">
+    <span class="font-bold">Conciliación P2P</span>
+    <button class="text-2xl leading-none" (click)="menuAbierto = !menuAbierto" aria-label="Abrir menú">☰</button>
+  </header>
+
+  <!-- Menú lateral -->
+  <aside
+    class="bg-slate-900 text-slate-200 w-full md:w-64 md:min-h-screen md:block shrink-0 print:hidden"
+    [class.hidden]="!menuAbierto"
+    (click)="menuAbierto = false">
+    <div class="hidden md:block px-5 py-5 border-b border-slate-800">
+      <p class="text-lg font-bold text-white">Conciliación P2P</p>
+      <p class="text-xs text-slate-400">Ventas, compras y KYC</p>
+    </div>
+
+    <nav class="p-3 space-y-6 text-sm">
+      <div>
+        <p class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Lo del día</p>
+        @for (item of pasosDelDia; track item.ruta) {
+          <a [routerLink]="item.ruta" routerLinkActive="bg-emerald-600 text-white"
+             class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-slate-800">
+            @if (item.numero) {
+              <span class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-700 text-xs font-bold">{{ item.numero }}</span>
+            } @else {
+              <span class="flex h-6 w-6 items-center justify-center">🏠</span>
+            }
+            {{ item.texto }}
+          </a>
+        }
+      </div>
+
+      <div>
+        <p class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Consultar</p>
+        @for (item of consultas; track item.ruta) {
+          <a [routerLink]="item.ruta" routerLinkActive="bg-slate-700 text-white" class="block rounded-lg px-3 py-2 hover:bg-slate-800">{{ item.texto }}</a>
+        }
+      </div>
+
+      <div>
+        <p class="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Reportes</p>
+        @for (item of reportes; track item.ruta) {
+          <a [routerLink]="item.ruta" routerLinkActive="bg-slate-700 text-white" class="block rounded-lg px-3 py-2 hover:bg-slate-800">{{ item.texto }}</a>
+        }
+      </div>
+
+      <div>
+        <a routerLink="/parametros" routerLinkActive="bg-slate-700 text-white" class="block rounded-lg px-3 py-2 hover:bg-slate-800">⚙️ Configuración</a>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- Contenido -->
+  <main class="flex-1 min-w-0 p-4 md:p-8 print:p-0">
+    <router-outlet />
+  </main>
+</div>
+
+<!-- Avisos -->
+<div class="print:hidden fixed bottom-4 right-4 z-50 space-y-2 w-[calc(100%-2rem)] max-w-sm">
+  @for (a of avisos.avisos(); track a.id) {
+    <div class="flex items-start gap-3 rounded-lg px-4 py-3 shadow-lg text-sm"
+         [class]="a.tipo === 'ok' ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'">
+      <span class="flex-1">{{ a.texto }}</span>
+      <button class="font-bold opacity-80 hover:opacity-100" (click)="avisos.cerrar(a.id)" aria-label="Cerrar">✕</button>
+    </div>
+  }
+</div>

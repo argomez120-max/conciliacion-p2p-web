@@ -1,0 +1,98 @@
+<div class="max-w-6xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="titulo">Ganancias</h1>
+      <p class="subtitulo">Lo que ganaste cada día según la tasa de compra que escribiste en cada venta.</p>
+    </div>
+    <div class="flex flex-wrap items-end gap-2">
+      <button class="btn-secundario" (click)="rango('mes')">Este mes</button>
+      <button class="btn-secundario" (click)="rango('30')">30 días</button>
+      <button class="btn-secundario" (click)="rango('90')">90 días</button>
+      <div><label class="label" for="desde">Desde</label><input id="desde" type="date" class="input" [(ngModel)]="desde" /></div>
+      <div><label class="label" for="hasta">Hasta</label><input id="hasta" type="date" class="input" [(ngModel)]="hasta" /></div>
+      <button class="btn-primario" (click)="cargar()">Ver</button>
+    </div>
+  </div>
+
+  @if (datos(); as d) {
+    <div class="grid gap-4 grid-cols-2 md:grid-cols-4">
+      <div class="card">
+        <p class="subtitulo">Ganancia</p>
+        <p class="text-2xl font-bold" [class.text-emerald-700]="d.totales.ganancia_neta >= 0" [class.text-red-600]="d.totales.ganancia_neta < 0">Q{{ d.totales.ganancia_neta | number: '1.2-2' }}</p>
+        @if (d.totales.ventas_sin_tasa) { <a routerLink="/ventas" class="text-xs text-amber-700 hover:underline">{{ d.totales.ventas_sin_tasa }} venta(s) sin tasa no suman →</a> }
+      </div>
+      <div class="card">
+        <p class="subtitulo">Promedio por día con ventas</p>
+        <p class="text-2xl font-bold">Q{{ d.totales.promedio_por_dia | number: '1.2-2' }}</p>
+      </div>
+      <div class="card">
+        <p class="subtitulo">Mejor día</p>
+        @if (d.totales.mejor_dia; as m) {
+          <p class="text-2xl font-bold">Q{{ m.ganancia_neta | number: '1.2-2' }}</p>
+          <p class="text-xs text-slate-500">{{ m.fecha | date: 'EEEE dd/MM' }} · {{ m.numero_ventas }} venta(s)</p>
+        } @else { <p class="text-2xl font-bold">—</p> }
+      </div>
+      <div class="card">
+        <p class="subtitulo">Vendido</p>
+        <p class="text-2xl font-bold">Q{{ d.totales.vendido_gtq | number: '1.2-2' }}</p>
+        <p class="text-xs text-slate-500">{{ d.totales.numero_ventas }} venta(s)</p>
+      </div>
+    </div>
+
+    <!-- Gráfica -->
+    <div class="card">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+        <div class="flex flex-wrap gap-4 text-xs text-slate-600">
+          <span class="flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm bg-emerald-500"></span> Ganancia del día</span>
+          <span class="flex items-center gap-1"><span class="inline-block h-3 w-3 rounded-sm bg-red-400"></span> Día con pérdida</span>
+          <span class="flex items-center gap-1"><span class="inline-block h-0.5 w-5 bg-sky-600"></span> Acumulado (eje derecho)</span>
+        </div>
+        <button class="btn-secundario" (click)="descargar()">Descargar CSV</button>
+      </div>
+      @if (grafica(); as g) {
+        <svg [attr.viewBox]="'0 0 ' + ancho + ' ' + alto" class="w-full h-auto" role="img" aria-label="Ganancia por día">
+          @for (gu of g.guiasDia; track $index) {
+            <line [attr.x1]="margen.izq" [attr.x2]="ancho - margen.der" [attr.y1]="gu.y" [attr.y2]="gu.y" class="stroke-slate-200" stroke-dasharray="4 4" />
+            <text [attr.x]="margen.izq - 8" [attr.y]="gu.y + 4" text-anchor="end" class="fill-slate-400 text-[11px]">Q{{ gu.texto | number: '1.0-0' }}</text>
+          }
+          @for (ga of g.guiasAc; track $index) {
+            <text [attr.x]="ancho - margen.der + 8" [attr.y]="ga.y + 4" class="fill-sky-600 text-[11px]">Q{{ ga.texto | number: '1.0-0' }}</text>
+          }
+          <line [attr.x1]="margen.izq" [attr.x2]="ancho - margen.der" [attr.y1]="g.cero" [attr.y2]="g.cero" class="stroke-slate-400" />
+          @for (b of g.barras; track b.fecha) {
+            <rect [attr.x]="b.x" [attr.y]="b.y" [attr.width]="b.ancho" [attr.height]="b.alto" rx="2"
+                  [class]="b.positiva ? 'fill-emerald-500' : 'fill-red-400'">
+              <title>{{ b.fecha }}: Q{{ b.valor | number: '1.2-2' }} ({{ b.ventas }} ventas)</title>
+            </rect>
+          }
+          <polyline [attr.points]="g.linea" fill="none" class="stroke-sky-600" stroke-width="2.5" />
+          @for (e of g.etiquetas; track e.fecha) {
+            <text [attr.x]="e.cx" [attr.y]="alto - 8" text-anchor="middle" class="fill-slate-500 text-[11px]">{{ e.fecha | date: 'dd/MM' }}</text>
+          }
+        </svg>
+      }
+    </div>
+
+    <!-- Tabla por día -->
+    <div class="card p-0 overflow-x-auto">
+      <p class="font-semibold px-5 pt-4 pb-2">Día por día</p>
+      <table class="tabla">
+        <thead><tr><th>Día</th><th class="num">Ventas</th><th class="num">Vendido</th><th class="num">Sin tasa</th><th class="num">Ganancia</th><th class="num">Acumulado</th></tr></thead>
+        <tbody>
+          @for (x of diasConVentas; track x.fecha) {
+            <tr>
+              <td>{{ x.fecha | date: 'EEE dd/MM/yyyy' }}</td>
+              <td class="num">{{ x.numero_ventas }}</td>
+              <td class="num">Q{{ x.vendido_gtq | number: '1.2-2' }}</td>
+              <td class="num text-amber-700">{{ x.ventas_sin_tasa || '' }}</td>
+              <td class="num font-semibold" [class.text-emerald-700]="x.ganancia_neta >= 0" [class.text-red-600]="x.ganancia_neta < 0">{{ x.ganancia_neta < 0 ? '−' : '' }}Q{{ (x.ganancia_neta < 0 ? -x.ganancia_neta : x.ganancia_neta) | number: '1.2-2' }}</td>
+              <td class="num">Q{{ x.acumulado | number: '1.2-2' }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="6" class="text-center text-slate-500 py-6">Sin ventas en estas fechas.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

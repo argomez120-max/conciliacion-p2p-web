@@ -1,0 +1,48 @@
+<div class="max-w-4xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="titulo">Póliza del día</h1>
+      <p class="subtitulo">Partida contable del día. Las cuentas son sugeridas: ajústalas con tu contador.</p>
+    </div>
+    <div class="flex items-end gap-2">
+      <div><label class="label" for="fecha">Día</label><input id="fecha" type="date" class="input" [(ngModel)]="fecha" (change)="cargar()" /></div>
+      <button class="btn-secundario" (click)="descargar()" [disabled]="!datos()?.lineas?.length">Descargar CSV</button>
+    </div>
+  </div>
+
+  @if (datos(); as p) {
+    <div class="card p-0 overflow-x-auto">
+      <div class="flex items-center justify-between px-5 pt-4 pb-2">
+        <p class="font-semibold font-mono">{{ p.poliza }}</p>
+        @if (p.lineas.length) {
+          <span [class]="p.cuadra ? 'badge-ok' : 'badge-alerta'">{{ p.cuadra ? 'CUADRA' : 'NO CUADRA' }}</span>
+        }
+      </div>
+      <table class="tabla">
+        <thead><tr><th>Código</th><th>Cuenta</th><th>Concepto</th><th class="num">Debe</th><th class="num">Haber</th></tr></thead>
+        <tbody>
+          @for (l of p.lineas; track $index) {
+            <tr>
+              <td class="font-mono">{{ l.codigo }}</td>
+              <td [class.pl-8]="l.haber > 0">{{ l.cuenta }}</td>
+              <td class="text-slate-500">{{ l.concepto }}</td>
+              <td class="num">{{ l.debe ? (l.debe | number: '1.2-2') : '' }}</td>
+              <td class="num">{{ l.haber ? (l.haber | number: '1.2-2') : '' }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="5" class="text-center text-slate-500 py-6">Sin movimientos este día.</td></tr>
+          }
+        </tbody>
+        @if (p.lineas.length) {
+          <tfoot>
+            <tr class="font-bold bg-slate-50">
+              <td colspan="3" class="px-3 py-2">Totales</td>
+              <td class="num px-3 py-2">Q{{ p.total_debe | number: '1.2-2' }}</td>
+              <td class="num px-3 py-2">Q{{ p.total_haber | number: '1.2-2' }}</td>
+            </tr>
+          </tfoot>
+        }
+      </table>
+    </div>
+  }
+</div>

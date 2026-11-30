@@ -1,0 +1,133 @@
+<div class="max-w-6xl mx-auto space-y-6">
+  <a routerLink="/clientes" class="text-sm text-slate-500 hover:underline">← Clientes</a>
+
+  @if (exp(); as c) {
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="titulo">{{ c.nombre_completo }}</h1>
+        <p class="subtitulo font-mono">DPI {{ c.dpi }}</p>
+        <div class="flex flex-wrap gap-2 mt-2">
+          <span [class]="claseRiesgo(c.nivel_riesgo)">Riesgo {{ c.nivel_riesgo }}</span>
+          <span [class]="claseEstadoDpi(c.estado_dpi)">DPI {{ c.estado_dpi }}</span>
+          @if (c.tipo_dpi === 'EXTRANJERO_DOMICILIADO') { <span class="badge-neutro">Extranjero domiciliado</span> }
+          @if (c.tipo_dpi === 'PASAPORTE') { <span class="badge-neutro">Pasaporte{{ c.pais_emisor ? ' · ' + c.pais_emisor : '' }}</span> }
+        </div>
+      </div>
+      <a [routerLink]="['/clientes', c.dpi, 'editar']" class="btn-primario">Editar datos</a>
+    </div>
+
+    <!-- Avance del expediente -->
+    <div class="card">
+      <div class="flex items-center justify-between mb-2">
+        <p class="font-semibold">Expediente {{ c.porcentaje_completo }}% completo</p>
+        @if (!c.faltantes.length) { <span class="badge-ok">Completo</span> }
+      </div>
+      <div class="h-3 rounded-full bg-slate-100 overflow-hidden">
+        <div class="h-full rounded-full" [style.width.%]="c.porcentaje_completo"
+             [class]="c.porcentaje_completo === 100 ? 'bg-emerald-500' : c.porcentaje_completo >= 60 ? 'bg-amber-400' : 'bg-red-400'"></div>
+      </div>
+      @if (c.faltantes.length) {
+        <p class="text-sm text-slate-600 mt-3">Le falta:</p>
+        <div class="flex flex-wrap gap-2 mt-1">
+          @for (f of c.faltantes; track f) { <span class="badge-alerta">{{ f }}</span> }
+        </div>
+      }
+    </div>
+
+    <!-- Este mes -->
+    <div class="grid gap-4 grid-cols-2 md:grid-cols-4">
+      <div class="card"><p class="subtitulo">Operaciones este mes</p><p class="text-xl font-bold">{{ c.mes_actual.operaciones }}</p></div>
+      <div class="card"><p class="subtitulo">Total este mes</p><p class="text-xl font-bold">Q{{ c.mes_actual.total_gtq | number: '1.2-2' }}</p><p class="text-xs text-slate-500">US${{ c.mes_actual.total_usd | number: '1.2-2' }}</p></div>
+      <div class="card"><p class="subtitulo">Mayor operación</p><p class="text-xl font-bold">Q{{ c.mes_actual.mayor_gtq | number: '1.2-2' }}</p></div>
+      <div class="card"><p class="subtitulo">Uso de su perfil</p><p class="text-xl font-bold">{{ c.mes_actual.pct_perfil === null ? '—' : (c.mes_actual.pct_perfil | percent: '1.0-0') }}</p><p class="text-xs text-slate-500">{{ c.perfil_mensual_gtq ? 'perfil Q' + (c.perfil_mensual_gtq | number: '1.0-0') : 'sin perfil declarado' }}</p></div>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-2">
+      <!-- Datos del DPI -->
+      <div class="card p-0">
+        <p class="font-semibold px-5 pt-4 pb-2">Datos del DPI</p>
+        <table class="tabla"><tbody>
+          <tr><td class="text-slate-500 w-1/2">Fecha de nacimiento</td><td>{{ c.fecha_nacimiento | date: 'dd/MM/yyyy' }} ({{ c.edad ?? '—' }} años)</td></tr>
+          <tr><td class="text-slate-500">Sexo</td><td>{{ c.sexo || '—' }}</td></tr>
+          <tr><td class="text-slate-500">Nacionalidad / país de nacimiento</td><td>{{ c.nacionalidad || '—' }} / {{ c.pais_nacimiento || '—' }}</td></tr>
+          <tr><td class="text-slate-500">Lugar de nacimiento</td><td>{{ c.lugar_nacimiento || '—' }}</td></tr>
+          <tr><td class="text-slate-500">Vecindad</td><td>{{ c.vecindad || '—' }}</td></tr>
+          <tr><td class="text-slate-500">Estado civil</td><td>{{ c.estado_civil || '—' }}</td></tr>
+          <tr><td class="text-slate-500">No. de serie</td><td class="font-mono">{{ c.numero_serie_dpi || '—' }}</td></tr>
+          <tr><td class="text-slate-500">Emisión / vencimiento</td><td>{{ (c.fecha_emision | date: 'dd/MM/yyyy') || '—' }} / {{ (c.fecha_vencimiento | date: 'dd/MM/yyyy') || '—' }}</td></tr>
+        </tbody></table>
+      </div>
+
+      <!-- Perfil -->
+      <div class="card p-0">
+        <p class="font-semibold px-5 pt-4 pb-2">Perfil (lo pregunta al cliente)</p>
+        <table class="tabla"><tbody>
+          <tr><td class="text-slate-500 w-1/2">NIT</td><td>{{ c.nit || '—' }}</td></tr>
+          <tr><td class="text-slate-500">Teléfono / correo</td><td>{{ c.telefono || '—' }} / {{ c.correo || '—' }}</td></tr>
+          <tr><td class="text-slate-500">Dirección</td><td class="whitespace-normal">{{ c.direccion || '—' }}</td></tr>
+          <tr><td class="text-slate-500">Actividad económica</td><td class="whitespace-normal">{{ c.actividad_economica || '—' }}</td></tr>
+          <tr><td class="text-slate-500">Origen de fondos</td><td class="whitespace-normal">{{ c.origen_fondos || '—' }}</td></tr>
+          <tr><td class="text-slate-500">Propósito</td><td class="whitespace-normal">{{ c.proposito_relacion || '—' }}</td></tr>
+          <tr><td class="text-slate-500">PEP / vinculado a PEP</td><td>{{ siNo(c.es_pep) }} / {{ siNo(c.vinculado_pep) }}</td></tr>
+          <tr><td class="text-slate-500">Verificado en listas</td><td>{{ c.verificado_listas ? 'Sí, ' + (c.fecha_verificacion | date: 'dd/MM/yyyy') : 'No' }}</td></tr>
+        </tbody></table>
+      </div>
+    </div>
+
+    <!-- Cuentas -->
+    <div class="card space-y-3">
+      <p class="font-semibold">Cuentas bancarias del cliente</p>
+      @for (cu of c.cuentas; track cu.id) {
+        <p class="text-sm">{{ cu.banco }} · <span class="font-mono">{{ cu.numero }}</span> {{ cu.tipo ? '· ' + cu.tipo : '' }}</p>
+      } @empty {
+        <p class="text-sm text-slate-500">Se agregan solas cuando el depósito viene de una cuenta a su nombre.</p>
+      }
+      <div class="grid gap-2 md:grid-cols-4 items-end pt-2 border-t border-slate-100">
+        <input class="input" placeholder="Banco" [(ngModel)]="nuevaCuenta.banco" />
+        <input class="input font-mono" placeholder="Número de cuenta" [(ngModel)]="nuevaCuenta.numero" />
+        <select class="input" [(ngModel)]="nuevaCuenta.tipo"><option value="">Tipo</option><option value="MONETARIA">Monetaria</option><option value="AHORRO">Ahorro</option></select>
+        <button class="btn-secundario" (click)="agregarCuenta()">+ Agregar cuenta</button>
+      </div>
+    </div>
+
+    <!-- Operaciones -->
+    <div class="card p-0 overflow-x-auto">
+      <p class="font-semibold px-5 pt-4 pb-2">Ventas a este cliente</p>
+      <table class="tabla">
+        <thead><tr><th>Fecha</th><th>Orden</th><th>Estado</th><th class="num">Quetzales</th><th class="num">USDT</th><th>Pagó desde</th><th>Comprobante</th></tr></thead>
+        <tbody>
+          @for (v of c.ventas; track v.order_number) {
+            <tr class="cursor-pointer" [routerLink]="['/ventas', v.order_number]">
+              <td>{{ v.fecha_hora | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td class="font-mono text-xs">{{ v.order_number }}<app-copiar [texto]="v.order_number" /></td>
+              <td>{{ v.estado }}</td>
+              <td class="num">Q{{ v.monto_gtq | number: '1.2-2' }}</td>
+              <td class="num">{{ v.monto_cripto | number: '1.2-2' }}</td>
+              <td>{{ v.banco_origen || '—' }} {{ v.cuenta_origen }}</td>
+              <td class="font-mono text-xs">{{ v.no_comprobante || '—' }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="text-center text-slate-500 py-6">Sin ventas.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Documentos -->
+    <div class="card">
+      <p class="font-semibold mb-3">Documentos</p>
+      <div class="grid gap-2 md:grid-cols-3">
+        @for (d of c.documentos; track d.id) {
+          <a [routerLink]="['/documentos', d.id]" class="rounded-lg border border-slate-200 px-3 py-2 hover:bg-slate-50 text-sm">
+            <p class="font-semibold">{{ d.tipo.replace('_', ' ') }}</p>
+            <p class="text-xs text-slate-500">{{ d.creado_en | date: 'dd/MM/yyyy' }} · {{ d.ocr_estado }}</p>
+          </a>
+        } @empty {
+          <p class="text-sm text-slate-500">Sin documentos.</p>
+        }
+      </div>
+    </div>
+  } @else {
+    <p class="text-slate-500">Cargando…</p>
+  }
+</div>

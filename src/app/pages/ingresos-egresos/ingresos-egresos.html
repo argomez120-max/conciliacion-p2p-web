@@ -1,0 +1,83 @@
+<div class="max-w-7xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="titulo">Ingresos y egresos</h1>
+      <p class="subtitulo">Resumen del mes día por día y por banco.</p>
+    </div>
+    <div class="flex flex-wrap items-end gap-2">
+      <div><label class="label" for="mes">Mes</label><input id="mes" type="month" class="input" [(ngModel)]="mes" (change)="cargar()" /></div>
+      <label class="flex items-center gap-2 text-sm pb-2"><input type="checkbox" class="h-4 w-4 accent-emerald-600" [(ngModel)]="soloDiasConMovimiento" /> Solo días con movimiento</label>
+      <button class="btn-secundario" (click)="descargar()">Descargar CSV</button>
+    </div>
+  </div>
+
+  @if (datos(); as d) {
+    <div class="grid gap-4 grid-cols-2 md:grid-cols-4">
+      <div class="card"><p class="subtitulo">Ingresos (ventas)</p><p class="text-xl font-bold">Q{{ d.totales.ingresos_ventas | number: '1.2-2' }}</p><p class="text-xs text-slate-500">{{ d.totales.numero_ventas }} ventas</p></div>
+      <div class="card"><p class="subtitulo">Egresos (compras)</p><p class="text-xl font-bold">Q{{ d.totales.egresos_compras | number: '1.2-2' }}</p><p class="text-xs text-slate-500">{{ d.totales.numero_compras }} compras</p></div>
+      <div class="card"><p class="subtitulo">Ganancia</p><p class="text-xl font-bold text-emerald-700">Q{{ d.totales.utilidad_neta | number: '1.2-2' }}</p>@if (d.totales.ventas_sin_tasa) { <p class="text-xs text-amber-700">{{ d.totales.ventas_sin_tasa }} venta(s) sin tasa no suman</p> }</div>
+      <div class="card"><p class="subtitulo">Flujo neto</p><p class="text-xl font-bold">Q{{ d.totales.flujo_neto | number: '1.2-2' }}</p><p class="text-xs text-slate-500">ingresos − egresos</p></div>
+    </div>
+
+    <div class="card p-0 overflow-x-auto">
+      <table class="tabla">
+        <thead>
+          <tr><th>Día</th><th class="num">Ventas</th><th class="num">Ingresos Q</th><th class="num">Compras</th><th class="num">Egresos Q</th><th class="num">Flujo neto</th><th class="num">USDT vendidos</th><th class="num">USDC comprados</th><th class="num">Ganancia</th></tr>
+        </thead>
+        <tbody>
+          @for (x of dias; track x.fecha) {
+            <tr>
+              <td>{{ x.fecha | date: 'EEE dd/MM' }}</td>
+              <td class="num">{{ x.numero_ventas || '' }}</td>
+              <td class="num">{{ x.ingresos_ventas ? (x.ingresos_ventas | number: '1.2-2') : '' }}</td>
+              <td class="num">{{ x.numero_compras || '' }}</td>
+              <td class="num">{{ x.egresos_compras ? (x.egresos_compras | number: '1.2-2') : '' }}</td>
+              <td class="num" [class.text-red-600]="x.flujo_neto < 0">{{ x.flujo_neto ? (x.flujo_neto | number: '1.2-2') : '' }}</td>
+              <td class="num">{{ x.usdt_vendidos ? (x.usdt_vendidos | number: '1.2-2') : '' }}</td>
+              <td class="num">{{ x.usdt_comprados ? (x.usdt_comprados | number: '1.2-2') : '' }}</td>
+              <td class="num font-semibold">{{ x.utilidad_neta ? (x.utilidad_neta | number: '1.2-2') : '' }}</td>
+            </tr>
+          }
+        </tbody>
+        <tfoot>
+          <tr class="font-bold bg-slate-50">
+            <td class="px-3 py-2">Total</td>
+            <td class="num px-3 py-2">{{ d.totales.numero_ventas }}</td>
+            <td class="num px-3 py-2">{{ d.totales.ingresos_ventas | number: '1.2-2' }}</td>
+            <td class="num px-3 py-2">{{ d.totales.numero_compras }}</td>
+            <td class="num px-3 py-2">{{ d.totales.egresos_compras | number: '1.2-2' }}</td>
+            <td class="num px-3 py-2">{{ d.totales.flujo_neto | number: '1.2-2' }}</td>
+            <td class="num px-3 py-2">{{ d.totales.usdt_vendidos | number: '1.2-2' }}</td>
+            <td class="num px-3 py-2">{{ d.totales.usdt_comprados | number: '1.2-2' }}</td>
+            <td class="num px-3 py-2">{{ d.totales.utilidad_neta | number: '1.2-2' }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <div class="grid gap-6 md:grid-cols-2">
+      <div class="card p-0">
+        <p class="font-semibold px-5 pt-4 pb-2">Ingresos por banco</p>
+        <table class="tabla">
+          <thead><tr><th>Banco</th><th class="num">Ventas</th><th class="num">Total</th></tr></thead>
+          <tbody>
+            @for (b of d.por_banco.ingresos; track b.banco) {
+              <tr><td>{{ b.banco }}</td><td class="num">{{ b.numero }}</td><td class="num">Q{{ b.total | number: '1.2-2' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="card p-0">
+        <p class="font-semibold px-5 pt-4 pb-2">Egresos por banco</p>
+        <table class="tabla">
+          <thead><tr><th>Banco</th><th class="num">Compras</th><th class="num">Total</th></tr></thead>
+          <tbody>
+            @for (b of d.por_banco.egresos; track b.banco) {
+              <tr><td>{{ b.banco }}</td><td class="num">{{ b.numero }}</td><td class="num">Q{{ b.total | number: '1.2-2' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </div>
+  }
+</div>

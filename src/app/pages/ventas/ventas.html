@@ -1,0 +1,198 @@
+<div class="max-w-7xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="titulo">Ventas</h1>
+      <p class="subtitulo">Escribe la tasa de compra de cada venta y presiona Enter: ganancia = Quetzales − USDT × tasa.</p>
+    </div>
+    <div class="flex flex-wrap items-end gap-2">
+      <div><label class="label" for="desde">Desde</label><input id="desde" type="date" class="input" [(ngModel)]="desde" /></div>
+      <div><label class="label" for="hasta">Hasta</label><input id="hasta" type="date" class="input" [(ngModel)]="hasta" /></div>
+      <label class="flex items-center gap-2 text-sm pb-2"><input type="checkbox" class="h-4 w-4 accent-emerald-600" [(ngModel)]="soloSinCliente" /> Solo sin cliente</label>
+      <button class="btn-primario" (click)="buscar()">Buscar</button>
+    </div>
+  </div>
+
+
+  <!-- Buscador: busca en todas las fechas -->
+  <div class="card flex flex-wrap items-center gap-2 py-3">
+    <input class="input flex-1 min-w-64" type="search" placeholder="Busca por monto (3600), orden, cliente, DPI, banco, cuenta o no. de comprobante…"
+           [(ngModel)]="q" (ngModelChange)="alEscribir()" />
+    @if (buscando) {
+      <button class="btn-secundario" (click)="limpiarBusqueda()">Quitar búsqueda</button>
+      <p class="w-full text-xs text-slate-500">Resultados de «{{ buscando }}» en todas las fechas ({{ lista().length }}).</p>
+    }
+  </div>
+
+  <div class="grid gap-4 grid-cols-2 md:grid-cols-4">
+    <div class="card"><p class="subtitulo">Ventas completadas</p><p class="text-xl font-bold">{{ totales().cantidad }}</p></div>
+    <div class="card"><p class="subtitulo">Total quetzales</p><p class="text-xl font-bold">Q{{ totales().gtq | number: '1.2-2' }}</p></div>
+    <div class="card"><p class="subtitulo">USDT vendidos</p><p class="text-xl font-bold">{{ totales().usdt | number: '1.2-2' }}</p></div>
+    <div class="card"><p class="subtitulo">Ganancia</p><p class="text-xl font-bold text-emerald-700">Q{{ totales().ganancia | number: '1.2-2' }}</p>@if (totales().sinTasa) { <p class="text-xs text-amber-700">{{ totales().sinTasa }} venta(s) sin tasa de compra</p> }</div>
+  </div>
+
+  <div class="card p-0 overflow-x-auto">
+    <table class="tabla">
+      <thead>
+        <tr><th class="w-10">Factura</th><th>Fecha</th><th>Orden</th><th>Cliente</th><th>Estado</th><th class="num">Quetzales</th><th class="num">USDT</th><th class="num">Precio venta</th><th class="num">Tasa compra</th><th class="num">Costo</th><th class="num">Ganancia</th></tr>
+      </thead>
+      <tbody>
+        @for (v of lista(); track v.id) {
+          <tr class="cursor-pointer" [routerLink]="['/ventas', v.order_number]">
+            <td class="text-center">
+              @if (v.factura_estado === 'EMITIDA') {
+                <button class="inline-flex items-center gap-1 text-emerald-700 text-xs" (click)="abrirFactura(v, $event)" [title]="'Factura ' + v.factura_serie + '-' + v.factura_numero">
+                  <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16Zm3.7-9.3a1 1 0 0 0-1.4-1.4L9 10.6 7.7 9.3a1 1 0 0 0-1.4 1.4l2 2a1 1 0 0 0 1.4 0l4-4Z" clip-rule="evenodd"/></svg>
+                  {{ v.factura_numero }}
+                </button>
+              } @else if (v.estado === 'Completed' && v.lado === 'SELL') {
+                <button class="text-red-600 hover:text-red-700" (click)="abrirFactura(v, $event)" title="Sin facturar: clic para ver los datos de la factura">
+                  <svg class="h-5 w-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7.5"/><path d="m6.8 10.2 2.2 2.2 4.2-4.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              }
+            </td>
+            <td>{{ v.fecha_hora | date: 'dd/MM HH:mm' }}</td>
+            <td class="font-mono text-xs">{{ v.order_number }}<app-copiar [texto]="v.order_number" /></td>
+            <td>
+              @if (v.cliente_nombre) { {{ v.cliente_nombre }} } @else { <span class="badge-alerta">Sin cliente</span> }
+            </td>
+            <td><span [class]="v.estado === 'Completed' ? 'badge-ok' : 'badge-neutro'">{{ v.estado }}</span></td>
+            <td class="num">Q{{ v.monto_gtq | number: '1.2-2' }}</td>
+            <td class="num">{{ v.monto_cripto | number: '1.2-2' }}</td>
+            <td class="num">{{ v.precio | number: '1.3-4' }}</td>
+            <td class="num">
+              @if (v.estado === 'Completed' && v.lado === 'SELL') {
+                <input class="input w-24 py-1 text-right" inputmode="decimal" placeholder="tasa"
+                       [class.border-amber-400]="v.tasa_compra_manual === null"
+                       [value]="v.tasa_compra_manual ?? ''"
+                       (click)="$event.stopPropagation()"
+                       (keyup.enter)="guardarTasa(v, $any($event.target).value)"
+                       (blur)="guardarTasa(v, $any($event.target).value)" />
+              }
+            </td>
+            <td class="num">{{ v.costo_gtq === null ? '—' : 'Q' + (v.costo_gtq | number: '1.2-2') }}</td>
+            <td class="num" [class.text-red-600]="(v.ganancia_gtq ?? 0) < 0">{{ v.ganancia_gtq === null ? '—' : 'Q' + (v.ganancia_gtq | number: '1.2-2') }}</td>
+          </tr>
+        } @empty {
+          <tr><td colspan="11" class="text-center text-slate-500 py-6">No hay ventas en estas fechas. ¿Ya subiste el Excel?</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Modal: datos para hacer la factura en base a la ganancia -->
+  @if (facturando(); as f) {
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" (click)="cerrarFactura()">
+      <div class="w-full max-w-lg rounded-xl bg-white shadow-xl" (click)="$event.stopPropagation()">
+        <div class="flex items-start justify-between border-b border-slate-200 px-5 py-4">
+          <div>
+            <p class="font-semibold text-lg">Datos para la factura</p>
+            <p class="font-mono text-xs text-slate-500">{{ f.order_number }}<app-copiar [texto]="f.order_number" /> · {{ f.fecha_hora | date: 'dd/MM/yyyy HH:mm' }}</p>
+          </div>
+          <button class="text-slate-400 hover:text-slate-700 text-xl leading-none" (click)="cerrarFactura()">×</button>
+        </div>
+
+        <div class="space-y-4 px-5 py-4 text-sm">
+          <!-- Cliente -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="col-span-2">
+              <p class="label">Cliente</p>
+              <p class="font-semibold">{{ f.cliente_nombre || '— sin cliente —' }}@if (f.cliente_nombre) {<app-copiar [texto]="f.cliente_nombre" />}</p>
+            </div>
+            <div class="col-span-2">
+              <p class="label">{{ f.cliente_tipo_doc === 'PASAPORTE' ? 'Receptor: pasaporte (extranjero)' : 'NIT del receptor (CUI)' }}</p>
+              <p class="font-mono font-semibold">{{ nitReceptor(f) }}<app-copiar [texto]="nitReceptor(f)" /></p>
+              @if (!f.dpi && !f.cliente_nit) { <p class="text-xs text-amber-700">La venta no tiene cliente: sube su DPI para facturar a su CUI.</p> }
+            </div>
+          </div>
+
+          <!-- Detalle -->
+          <table class="w-full">
+            <tbody class="divide-y divide-slate-100">
+              <tr><td class="py-1.5 text-slate-500">USDT vendidos</td><td class="py-1.5 text-right font-mono">{{ f.monto_cripto | number: '1.2-2' }}</td></tr>
+              <tr>
+                <td class="py-1.5 text-slate-500">Monto venta <span class="text-xs">({{ f.monto_cripto | number: '1.2-2' }} × {{ f.precio | number: '1.3-4' }})</span></td>
+                <td class="py-1.5 text-right font-mono">Q{{ f.monto_gtq | number: '1.2-2' }}</td>
+              </tr>
+              <tr>
+                <td class="py-1.5 text-slate-500">Monto compra <span class="text-xs">({{ f.monto_cripto | number: '1.2-2' }} × {{ f.tasa_compra_manual ?? '?' }})</span></td>
+                <td class="py-1.5 text-right font-mono">{{ f.costo_gtq === null ? '—' : 'Q' + (f.costo_gtq | number: '1.2-2') }}</td>
+              </tr>
+              <tr class="font-semibold">
+                <td class="py-1.5">Ganancia</td>
+                <td class="py-1.5 text-right font-mono" [class.text-red-600]="(f.ganancia_gtq ?? 0) < 0">{{ f.ganancia_gtq === null ? '—' : 'Q' + (f.ganancia_gtq | number: '1.2-2') }}</td>
+              </tr>
+            </tbody>
+          </table>
+
+          @if (f.ganancia_gtq === null) {
+            <p class="rounded-lg bg-amber-50 p-3 text-amber-800">Esta venta no tiene tasa de compra. Escríbela en la tabla para calcular la ganancia.</p>
+          } @else if (montosFactura(); as m) {
+            <div class="rounded-lg bg-emerald-50 p-3 space-y-1">
+              <p class="font-semibold text-emerald-900">Factura sobre la ganancia</p>
+              <div class="flex justify-between"><span>Total a facturar</span><span class="font-mono font-bold">Q{{ m.total | number: '1.2-2' }}<app-copiar [texto]="m.total.toFixed(2)" /></span></div>
+              @if (m.pequeno) {
+                <p class="text-xs text-slate-600">Pequeño contribuyente: la factura va sin IVA desglosado.</p>
+              } @else {
+                <div class="flex justify-between text-slate-600"><span>Sin IVA</span><span class="font-mono">Q{{ m.base | number: '1.2-2' }}</span></div>
+                <div class="flex justify-between text-slate-600"><span>IVA {{ m.tasa * 100 | number: '1.0-0' }}%</span><span class="font-mono">Q{{ m.iva | number: '1.2-2' }}</span></div>
+              }
+            </div>
+          }
+
+          <!-- Registrar la factura emitida -->
+          @if (f.factura_estado === 'EMITIDA') {
+            <div class="rounded-lg bg-slate-50 p-3 space-y-1">
+              <p>Ya facturada: <strong class="font-mono">{{ f.factura_serie }}-{{ f.factura_numero }}</strong><app-copiar [texto]="f.factura_numero" /></p>
+              @if (f.factura_autorizacion) { <p class="font-mono text-xs text-slate-500 break-all">Autorización {{ f.factura_autorizacion }}</p> }
+              @if (f.factura_documento_id) { <a class="text-emerald-700 hover:underline" [href]="urlPdf(f.factura_documento_id)" target="_blank">Ver PDF de la factura →</a> }
+            </div>
+          } @else if (f.ganancia_gtq !== null) {
+            <div class="space-y-2 border-t border-slate-200 pt-4">
+              <p class="font-semibold">¿Ya la emitiste en el SAT? Sube el PDF</p>
+              <div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
+                <div class="min-w-0">
+                  <p class="text-xs text-slate-500">Concepto (descripción de la factura)</p>
+                  <p class="text-xs font-semibold break-all">{{ concepto(f) }}</p>
+                </div>
+                <app-copiar [texto]="concepto(f)" />
+              </div>
+              <div class="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
+                <div class="min-w-0">
+                  <p class="text-xs text-slate-500">Nombre para guardar el PDF</p>
+                  <p class="font-mono text-xs font-semibold break-all">{{ nombrePdfFactura(f) }}</p>
+                </div>
+                <app-copiar [texto]="nombrePdfFactura(f)" />
+              </div>
+              <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-dashed border-emerald-300 bg-emerald-50/50 px-3 py-4 text-emerald-800 hover:bg-emerald-50"
+                     [class.opacity-50]="subiendoFactura()">
+                <input type="file" accept=".pdf,image/*" class="hidden" (change)="subirFactura(f, $event)" [disabled]="subiendoFactura()" />
+                {{ subiendoFactura() ? 'Leyendo la factura con Claude…' : '📄 Elegir PDF de la factura' }}
+              </label>
+              <p class="text-xs text-slate-500">Se guarda el PDF, Claude lee serie, número y autorización, y revisa que el total sea tu ganancia y que esté al CUI del cliente.</p>
+              @if (resultadoFactura(); as r) {
+                <div class="rounded-lg border border-slate-200 p-2 text-xs space-y-0.5">
+                  @for (x of r; track $index) {
+                    <p [class]="x.nivel === 'OK' ? 'text-emerald-800' : 'text-red-700 font-semibold'">{{ x.nivel === 'OK' ? '✓' : '⚠️' }} {{ x.mensaje }}</p>
+                  }
+                </div>
+              }
+              <p class="pt-2 text-xs text-slate-500">O escribe los datos a mano:</p>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="label" for="fs">Serie</label><input id="fs" class="input font-mono" [(ngModel)]="formFactura.serie" /></div>
+                <div><label class="label" for="fn">Número DTE</label><input id="fn" class="input font-mono" [(ngModel)]="formFactura.numeroDte" /></div>
+                <div class="col-span-2"><label class="label" for="fa">No. de autorización (opcional)</label><input id="fa" class="input font-mono" [(ngModel)]="formFactura.autorizacion" /></div>
+              </div>
+            </div>
+          }
+        </div>
+
+        <div class="flex justify-end gap-2 border-t border-slate-200 px-5 py-3">
+          <button class="btn-secundario" (click)="cerrarFactura()">Cerrar</button>
+          @if (f.factura_estado !== 'EMITIDA' && f.ganancia_gtq !== null) {
+            <button class="btn-primario" (click)="registrarFactura(f)">Marcar como facturada</button>
+          }
+        </div>
+      </div>
+    </div>
+  }
+</div>

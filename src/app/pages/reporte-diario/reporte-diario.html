@@ -1,0 +1,83 @@
+<div class="max-w-7xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="titulo">Reporte diario</h1>
+      <p class="subtitulo">Ventas con su costo, ganancia y datos para la factura; compras del día.</p>
+    </div>
+    <div><label class="label" for="fecha">Día</label><input id="fecha" type="date" class="input" [(ngModel)]="fecha" (change)="cargar()" /></div>
+  </div>
+
+  @if (datos(); as d) {
+    <div class="grid gap-4 grid-cols-2 md:grid-cols-5">
+      <div class="card"><p class="subtitulo">Ventas</p><p class="text-lg font-bold">Q{{ d.resumen.ventas_gtq | number: '1.2-2' }}</p><p class="text-xs text-slate-500">{{ d.resumen.numero_ventas }} · {{ d.resumen.usdt_vendidos | number: '1.2-2' }} USDT</p></div>
+      <div class="card"><p class="subtitulo">Compras</p><p class="text-lg font-bold">Q{{ d.resumen.compras_gtq | number: '1.2-2' }}</p><p class="text-xs text-slate-500">{{ d.resumen.usdc_comprados | number: '1.2-2' }} USDC</p></div>
+      <div class="card"><p class="subtitulo">Ganancia</p><p class="text-lg font-bold">Q{{ d.resumen.ganancia_ventas | number: '1.2-2' }}</p></div>
+      <div class="card"><p class="subtitulo">Ventas sin tasa</p><p class="text-lg font-bold" [class.text-amber-700]="d.resumen.ventas_sin_tasa">{{ d.resumen.ventas_sin_tasa }}</p><p class="text-xs text-slate-500">no suman a la ganancia</p></div>
+    </div>
+
+    <!-- Ventas -->
+    <div class="card p-0 overflow-x-auto">
+      <div class="flex items-center justify-between px-5 pt-4 pb-2">
+        <p class="font-semibold">Ventas (ingresos)</p>
+        <button class="btn-secundario" (click)="descargarVentas()">Descargar CSV</button>
+      </div>
+      <table class="tabla">
+        <thead>
+          <tr><th>Hora</th><th>Orden</th><th>DPI</th><th>Comprador</th><th>Banco origen</th><th>Cuenta</th><th>Banco recibido</th><th class="num">Quetzales</th><th class="num">USDT</th><th class="num">Tasa venta</th><th class="num">Tasa compra</th><th class="num">Costo</th><th class="num">Ganancia</th><th class="num">A facturar</th><th>Factura</th></tr>
+        </thead>
+        <tbody>
+          @for (v of d.ventas; track v.order_number) {
+            <tr class="cursor-pointer" [routerLink]="['/ventas', v.order_number]">
+              <td>{{ v.fecha_hora | date: 'HH:mm' }}</td>
+              <td class="font-mono text-xs">{{ v.order_number }}<app-copiar [texto]="v.order_number" /></td>
+              <td class="font-mono text-xs">{{ v.dpi || '—' }}</td>
+              <td>{{ v.nombre_completo || '—' }}</td>
+              <td>{{ v.banco_origen || '—' }}</td>
+              <td class="font-mono text-xs">{{ v.cuenta_origen || '—' }}</td>
+              <td>{{ v.banco_propio || '—' }}</td>
+              <td class="num">{{ v.monto_gtq | number: '1.2-2' }}</td>
+              <td class="num">{{ v.monto_cripto | number: '1.2-2' }}</td>
+              <td class="num">{{ v.tasa_venta | number: '1.3-4' }}</td>
+              <td class="num">{{ v.tasa_compra | number: '1.4-4' }}</td>
+              <td class="num">{{ v.monto_compra | number: '1.2-2' }}</td>
+              <td class="num" [class.text-red-600]="(v.ganancia ?? 0) < 0">{{ v.ganancia | number: '1.2-2' }}</td>
+              <td class="num">{{ v.monto_a_facturar | number: '1.2-2' }}</td>
+              <td>@if (v.numero_dte) { <span class="badge-ok">Emitida</span> } @else { <span class="badge-aviso">Pendiente</span> }</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="15" class="text-center text-slate-500 py-6">Sin ventas este día.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Compras -->
+    <div class="card p-0 overflow-x-auto">
+      <div class="flex items-center justify-between px-5 pt-4 pb-2">
+        <p class="font-semibold">Compras (egresos)</p>
+        <button class="btn-secundario" (click)="descargarCompras()">Descargar CSV</button>
+      </div>
+      <table class="tabla">
+        <thead><tr><th>Hora</th><th>Autorización</th><th>Enviaste desde</th><th>Banco destino</th><th>Tipo</th><th>Cuenta destino</th><th>Beneficiario</th><th class="num">Pagaste Q</th><th class="num">USDC</th><th class="num">Costo</th></tr></thead>
+        <tbody>
+          @for (c of d.compras; track c.transaction_id) {
+            <tr>
+              <td>{{ c.fecha_hora | date: 'HH:mm' }}</td>
+              <td class="font-mono text-xs">{{ c.no_autorizacion || '—' }}</td>
+              <td>{{ c.banco_origen || '—' }}</td>
+              <td>{{ c.banco_destino || '—' }}</td>
+              <td class="text-xs">{{ c.tipo_cuenta_destino || '—' }}</td>
+              <td class="font-mono text-xs">{{ c.cuenta_destino || '—' }}</td>
+              <td>{{ c.beneficiario || '—' }}</td>
+              <td class="num">{{ c.gtq_pagado | number: '1.2-2' }}</td>
+              <td class="num">{{ c.usdc_recibido | number: '1.2-2' }}</td>
+              <td class="num">{{ c.costo_unitario | number: '1.4-4' }}</td>
+            </tr>
+          } @empty {
+            <tr><td colspan="10" class="text-center text-slate-500 py-6">Sin compras este día.</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

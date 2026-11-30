@@ -1,0 +1,149 @@
+<div class="max-w-5xl mx-auto space-y-6">
+  <a routerLink="/ventas" class="text-sm text-slate-500 hover:underline">← Ventas</a>
+
+  @if (venta(); as v) {
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="titulo">Venta Q{{ v.monto_gtq | number: '1.2-2' }}</h1>
+        <p class="subtitulo font-mono">{{ v.order_number }}<app-copiar [texto]="v.order_number" /> · {{ v.fecha_hora | date: 'dd/MM/yyyy HH:mm' }} · {{ v.contraparte }}</p>
+      </div>
+      <span [class]="v.estado === 'Completed' ? 'badge-ok' : 'badge-neutro'">{{ v.estado }}</span>
+    </div>
+
+    <!-- Números -->
+    <div class="grid gap-4 grid-cols-2 md:grid-cols-5">
+      <div class="card"><p class="subtitulo">USDT</p><p class="text-lg font-bold">{{ v.monto_cripto | number: '1.2-2' }}</p></div>
+      <div class="card"><p class="subtitulo">Tasa venta</p><p class="text-lg font-bold">{{ v.precio | number: '1.3-4' }}</p></div>
+      <div class="card">
+        <p class="subtitulo">Costo</p>
+        <p class="text-lg font-bold">{{ v.costo_gtq === null ? '—' : 'Q' + (v.costo_gtq | number: '1.2-2') }}</p>
+      </div>
+      <div class="card"><p class="subtitulo">Ganancia</p><p class="text-lg font-bold" [class.text-red-600]="(v.ganancia_gtq ?? 0) < 0" [class.text-emerald-700]="(v.ganancia_gtq ?? 0) >= 0">{{ v.ganancia_gtq === null ? '—' : 'Q' + (v.ganancia_gtq | number: '1.2-2') }}</p></div>
+      <div class="card">
+        <p class="subtitulo">Factura</p>
+        @if (v.factura_estado === 'EMITIDA') {
+          <p class="font-bold break-all">{{ v.factura_serie }}-{{ v.factura_numero }}</p>
+          @if (v.factura_documento_id) { <a [href]="urlArchivo(v.factura_documento_id)" target="_blank" class="text-sm text-emerald-700 font-semibold hover:underline">Ver PDF →</a> }
+        }
+        @else { <a routerLink="/facturas" class="text-amber-700 font-semibold hover:underline">Pendiente →</a> }
+      </div>
+    </div>
+
+    <!-- Tasa de compra -->
+    @if (v.estado === 'Completed') {
+      <div class="card space-y-3">
+        <div>
+          <p class="font-semibold">Tasa de compra</p>
+          <p class="text-xs text-slate-500">Escribe a cuánto compraste los USDT de esta venta. Ganancia = Quetzales − USDT × tasa de compra.</p>
+        </div>
+        <div class="grid gap-3 md:grid-cols-[1fr_1fr_auto_auto] items-end">
+          <div>
+            <label class="label" for="tm">Tasa de compra</label>
+            <input id="tm" class="input text-right" inputmode="decimal" placeholder="ej. 7.8544" [(ngModel)]="tasaManual" (keyup.enter)="guardarTasa()" />
+          </div>
+          <div>
+            @if (v.tasa_compra_manual !== null) {
+              <p class="text-xs text-slate-500">{{ v.monto_gtq | number: '1.2-2' }} − {{ v.monto_cripto | number: '1.2-2' }} × {{ v.tasa_compra_manual | number: '1.4-6' }} = <strong>Q{{ v.ganancia_gtq | number: '1.2-2' }}</strong></p>
+            } @else { <span class="badge-aviso">Sin tasa: la ganancia queda pendiente</span> }
+          </div>
+          <button class="btn-primario" (click)="guardarTasa()">Guardar tasa</button>
+          @if (v.tasa_compra_manual !== null) { <button class="btn-secundario" (click)="guardarTasa(true)">Quitar tasa</button> }
+        </div>
+      </div>
+    }
+
+    <div class="grid gap-6 lg:grid-cols-2">
+      <!-- Datos del cliente y del pago -->
+      <div class="card space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <p class="font-semibold">¿Quién pagó y cómo?</p>
+            <p class="text-sm text-slate-500">Se llena solo al subir la foto del depósito.</p>
+          </div>
+          @if (!editandoPago() && tieneDatosPago()) { <button class="btn-secundario" (click)="editandoPago.set(true)">✎ Editar</button> }
+        </div>
+
+        @if (!editandoPago() && tieneDatosPago()) {
+          <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+            <div class="col-span-2">
+              <dt class="label">Cliente</dt>
+              <dd>
+                @if (v.cliente_nombre) {
+                  <a [routerLink]="['/clientes', v.dpi]" class="text-emerald-700 hover:underline">{{ v.cliente_nombre }}</a>
+                  <span class="font-mono text-slate-500"> · {{ v.dpi }}</span>
+                } @else { <span class="badge-alerta">Sin cliente</span> }
+              </dd>
+            </div>
+            <div><dt class="label">Banco de donde pagó</dt><dd>{{ v.banco_origen || '—' }}</dd></div>
+            <div><dt class="label">Cuenta de donde pagó</dt><dd class="font-mono">{{ v.cuenta_origen || '—' }}</dd></div>
+            <div><dt class="label">Tipo de cuenta</dt><dd>{{ v.tipo_cuenta === 'AHORRO' ? 'Ahorro' : v.tipo_cuenta === 'MONETARIA' ? 'Monetaria' : '—' }}</dd></div>
+            <div><dt class="label">Banco donde recibiste</dt><dd>{{ v.banco_propio || '—' }}</dd></div>
+            <div class="col-span-2"><dt class="label">No. de comprobante</dt><dd class="font-mono">{{ v.no_comprobante || '—' }}</dd></div>
+          </dl>
+        } @else {
+          <div>
+            <label class="label" for="dpi">DPI del cliente</label>
+            <input id="dpi" class="input font-mono" maxlength="13" [(ngModel)]="form.dpi" placeholder="13 dígitos" />
+            @if (v.cliente_nombre) {
+              <a [routerLink]="['/clientes', v.dpi]" class="text-sm text-emerald-700 hover:underline">{{ v.cliente_nombre }} · ver expediente →</a>
+            }
+          </div>
+          <div class="grid gap-3 grid-cols-2">
+            <div>
+              <label class="label" for="bo">Banco de donde pagó</label>
+              <input id="bo" class="input" list="bancos" [(ngModel)]="form.bancoOrigen" />
+            </div>
+            <div>
+              <label class="label" for="co">Cuenta de donde pagó</label>
+              <input id="co" class="input font-mono" [(ngModel)]="form.cuentaOrigen" />
+            </div>
+            <div>
+              <label class="label" for="tc">Tipo de cuenta</label>
+              <select id="tc" class="input" [(ngModel)]="form.tipoCuenta">
+                <option value="">—</option><option value="MONETARIA">Monetaria</option><option value="AHORRO">Ahorro</option>
+              </select>
+            </div>
+            <div>
+              <label class="label" for="bp">Banco donde recibiste</label>
+              <input id="bp" class="input" list="bancos" [(ngModel)]="form.bancoPropio" />
+            </div>
+            <div class="col-span-2">
+              <label class="label" for="nc">No. de comprobante</label>
+              <input id="nc" class="input font-mono" [(ngModel)]="form.noComprobante" />
+            </div>
+          </div>
+          <datalist id="bancos">@for (b of bancos; track b) { <option [value]="b"></option> }</datalist>
+          <div class="flex gap-2">
+            <button class="btn-primario flex-1" (click)="guardar()" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
+            @if (tieneDatosPago()) { <button class="btn-secundario" (click)="cancelarEdicion()">Cancelar</button> }
+          </div>
+        }
+      </div>
+
+      <!-- Documentos -->
+      <div class="card space-y-4">
+        <p class="font-semibold">Documentos de esta venta</p>
+        @for (d of v.documentos ?? []; track d.id) {
+          <div class="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2">
+            <a [routerLink]="['/documentos', d.id]" class="flex-1 text-sm hover:underline" title="Ver lo que leyó el OCR">{{ d.tipo.replace('_', ' ') }}</a>
+            <span [class]="d.ocr_estado === 'ERROR' ? 'badge-alerta' : d.ocr_estado === 'PENDIENTE' ? 'badge-aviso' : 'badge-ok'">{{ d.ocr_estado }}</span>
+            <a [href]="urlArchivo(d.id)" target="_blank" class="btn-secundario px-2 py-1 text-xs">Ver archivo</a>
+          </div>
+        } @empty {
+          <p class="text-sm text-slate-500">No hay fotos todavía.</p>
+        }
+        @if (faltanFotos()) {
+        <div class="rounded-lg bg-slate-50 p-3 text-xs space-y-1">
+          <p class="font-semibold text-slate-600">Nombres para las fotos de esta venta:</p>
+          <p class="font-mono break-all">{{ nombreArchivo('_F.jpg') }}</p>
+          <p class="font-mono break-all">{{ nombreArchivo('_R.jpg') }}</p>
+          <p class="font-mono break-all">{{ nombreArchivo('_D.jpg') }}</p>
+        </div>
+        <a routerLink="/documentos" class="btn-secundario w-full">Subir fotos</a>
+        }
+      </div>
+    </div>
+  } @else {
+    <p class="text-slate-500">Cargando…</p>
+  }
+</div>

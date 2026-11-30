@@ -1,0 +1,106 @@
+@if (datos(); as d) {
+  <div class="max-w-3xl mx-auto space-y-4 print:max-w-none print:space-y-0">
+    <!-- Barra (no se imprime) -->
+    <div class="flex flex-wrap items-center justify-between gap-2 print:hidden">
+      <a routerLink="/compras" class="text-sm text-slate-500 hover:underline">← Compras</a>
+      <button class="btn-primario" (click)="imprimir()">🖨️ Imprimir / Guardar PDF</button>
+    </div>
+    @if (faltan().length) {
+      <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 print:hidden">
+        Falta {{ faltan().join(', ') }}. Llénalo una sola vez en
+        <a routerLink="/parametros" class="font-semibold underline">Configuración → Tus datos</a> y aparecerá en todos los formatos.
+      </p>
+    }
+
+    <!-- Hoja -->
+    <div class="bg-white text-[13px] print:text-[11.5px] leading-relaxed print:leading-snug text-slate-900 shadow-sm ring-1 ring-slate-200 p-8 print:shadow-none print:ring-0 print:p-0">
+      <div class="text-center border-b-2 border-slate-900 pb-3">
+        <p class="text-lg font-bold tracking-wide">DECLARACIÓN DE ORIGEN DE FONDOS</p>
+        <p class="text-slate-600">Compra de activos virtuales (USDC) · Operación P2P</p>
+      </div>
+      <p class="mt-3 text-right">Guatemala, {{ d.compra.fecha_hora | date: "d 'de' MMMM 'de' y" }}</p>
+
+      <!-- 1. Declarante -->
+      <p class="seccion-of">1. Datos del declarante</p>
+      <table class="tabla-of">
+        <tr><th>Nombre completo</th><td colspan="3">{{ d.titular.nombre || '______________________________' }}</td></tr>
+        <tr><th>DPI (CUI)</th><td>{{ d.titular.dpi || '________________' }}</td><th>NIT</th><td>{{ d.titular.nit || '__________' }}</td></tr>
+        <tr><th>Nombre comercial</th><td colspan="3">{{ d.titular.nombre_comercial || '—' }}</td></tr>
+        <tr><th>Dirección</th><td colspan="3">{{ d.titular.direccion || '______________________________' }}</td></tr>
+        <tr><th>Actividad económica</th><td colspan="3">{{ d.titular.actividad }}</td></tr>
+      </table>
+
+      <!-- 2. Operación -->
+      <p class="seccion-of">2. Datos de la operación</p>
+      <table class="tabla-of">
+        <tr><th>Tipo de operación</th><td>Compra de {{ d.compra.moneda_recibe || 'USDC' }} a persona (P2P)</td><th>ID de transacción</th><td class="font-mono">{{ d.compra.transaction_id }}</td></tr>
+        <tr><th>Fecha y hora</th><td>{{ d.compra.fecha_hora | date: 'dd/MM/yyyy HH:mm' }} (hora Guatemala)</td><th>Contraparte (usuario)</th><td>{{ d.compra.peer || '—' }}</td></tr>
+        <tr><th>Monto pagado</th><td class="font-semibold">Q{{ d.compra.monto_envio | number: '1.2-2' }}</td><th>Activo recibido</th><td>{{ d.compra.monto_recibe | number: '1.2-2' }} {{ d.compra.moneda_recibe }}</td></tr>
+        <tr><th>Tipo de cambio</th><td>Q{{ d.compra.costo_unitario | number: '1.4-4' }} por {{ d.compra.moneda_recibe }}</td><th>Estado</th><td>{{ d.compra.estado }}</td></tr>
+      </table>
+
+      <!-- 3. Forma de pago -->
+      <p class="seccion-of">3. Forma de pago</p>
+      <table class="tabla-of">
+        <tr><th>Medio</th><td colspan="3">Transferencia bancaria desde cuenta propia del declarante</td></tr>
+        <tr><th>Banco de origen</th><td>{{ d.compra.banco_origen || pago()?.['banco_emisor'] || '—' }}</td><th>Cuenta de origen</th><td class="font-mono">{{ d.compra.cuenta_origen || pago()?.['cuenta_origen'] || '(no visible en el comprobante)' }}</td></tr>
+        <tr><th>Titular cuenta origen</th><td colspan="3">{{ d.compra.titular_origen || pago()?.['titular_origen'] || d.titular.nombre || '—' }}</td></tr>
+        <tr><th>Beneficiario (vendedor)</th><td colspan="3">{{ d.compra.beneficiario || pago()?.['beneficiario'] || '—' }}</td></tr>
+        <tr>
+          <th>Banco destino</th><td>{{ d.compra.banco_destino || pago()?.['banco_destino'] || '—' }}
+            @if (d.compra.tipo_cuenta_destino) { · {{ d.compra.tipo_cuenta_destino === 'MONETARIA' ? 'Monetaria' : 'Ahorro' }} }</td>
+          <th>Cuenta destino</th><td class="font-mono">{{ d.compra.cuenta_destino || pago()?.['cuenta_destino'] || '—' }}</td>
+        </tr>
+        <tr>
+          <th>No. autorización / referencia</th><td class="font-mono">{{ d.compra.no_autorizacion || pago()?.['numero_comprobante'] || '—' }}</td>
+          <th>Fecha del pago</th><td>{{ pago()?.['fecha_hora'] || (d.compra.fecha_hora | date: 'dd/MM/yyyy') }}</td>
+        </tr>
+      </table>
+
+      <!-- 4. Origen -->
+      <p class="seccion-of">4. Origen de los fondos</p>
+      <p class="border border-slate-400 px-3 py-2">☒ {{ d.origen_fondos }}</p>
+
+      <!-- 5. Declaración -->
+      <p class="seccion-of">5. Declaración jurada</p>
+      <p class="text-justify">
+        Yo, <strong>{{ d.titular.nombre || '______________________________' }}</strong>, declaro bajo juramento que los fondos utilizados en esta
+        operación son de mi propiedad, provienen de actividades lícitas y del origen indicado arriba, y que no provienen ni serán destinados a
+        actividades relacionadas con el lavado de dinero u otros activos ni con el financiamiento del terrorismo, conforme al Decreto 67-2001
+        (Ley contra el Lavado de Dinero u Otros Activos) y al Decreto 58-2005 (Ley para Prevenir y Reprimir el Financiamiento del Terrorismo).
+        Declaro que la información de este documento es verdadera y autorizo su verificación.
+      </p>
+
+      <!-- Firmas digitales: la tuya es la autorización del banco; la del vendedor, su confirmación de recibido en la plataforma -->
+      <div class="mt-10 grid grid-cols-2 gap-10 text-center">
+        <div>
+          <p class="font-semibold">{{ pagador() || '______________________' }}</p>
+          <div class="border-t border-slate-900 pt-1">Pagó (comprador)</div>
+          <p class="mt-1 text-[11px] text-slate-600">Firma digital: autorización bancaria
+            <strong class="font-mono text-slate-900">{{ d.compra.no_autorizacion || pago()?.['numero_comprobante'] || '________' }}</strong></p>
+          <p class="text-[11px] text-slate-500">{{ d.compra.banco_origen || pago()?.['banco_emisor'] }} · {{ pago()?.['fecha_hora'] || (d.compra.fecha_hora | date: 'dd/MM/yyyy HH:mm') }}</p>
+        </div>
+        <div>
+          <p class="font-semibold">{{ d.compra.beneficiario || pago()?.['beneficiario'] || '______________________' }}</p>
+          <div class="border-t border-slate-900 pt-1">Recibió (vendedor)</div>
+          <p class="mt-1 text-[11px] text-slate-600">Firma digital: confirmó de recibido, ID
+            <strong class="font-mono text-slate-900">{{ d.compra.transaction_id }}</strong></p>
+          <p class="text-[11px] text-slate-500">@if (d.compra.peer) {Usuario {{ d.compra.peer }} · }{{ confirmado() || (d.compra.fecha_hora | date: 'dd/MM/yyyy HH:mm') }}</p>
+        </div>
+      </div>
+
+      <!-- Anexo -->
+      <p class="seccion-of print:break-before-page">Anexo: comprobante de pago</p>
+      @for (c of d.comprobantes; track c.id) {
+        @if (c.mime.startsWith('image/')) {
+          <img [src]="urlArchivo(c.id)" [alt]="c.nombre" class="mx-auto max-h-[700px] border border-slate-300" />
+        } @else {
+          <p>Comprobante en PDF: <a [href]="urlArchivo(c.id)" target="_blank" class="text-emerald-700 underline">{{ c.nombre }}</a> (adjúntalo impreso).</p>
+        }
+      } @empty {
+        <p class="text-slate-500">Sin comprobante adjunto. Súbelo desde Compras → columna Pago.</p>
+      }
+      <p class="mt-6 text-[10px] text-slate-400">Generado el {{ hoy | date: 'dd/MM/yyyy HH:mm' }} · Conciliación P2P</p>
+    </div>
+  </div>
+}

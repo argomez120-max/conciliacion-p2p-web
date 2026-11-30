@@ -1,0 +1,75 @@
+<div class="max-w-6xl mx-auto space-y-6">
+  <a routerLink="/documentos" class="text-sm text-slate-500 hover:underline">← Documentos</a>
+
+  @if (doc(); as d) {
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="titulo">{{ d.tipo.replace('_', ' ') }}</h1>
+        <p class="subtitulo font-mono break-all">{{ d.nombre_original }} · {{ d.creado_en | date: 'dd/MM/yyyy HH:mm' }}</p>
+      </div>
+      <div class="flex gap-2">
+        @if (d.order_number) { <a [routerLink]="['/ventas', d.order_number]" class="btn-secundario">Ver venta</a> }
+        @if (d.tipo !== 'FACTURA' && d.tipo !== 'OTRO') {
+          <button class="btn-secundario" (click)="leer()" [disabled]="leyendo()">{{ leyendo() ? 'Leyendo…' : 'Leer otra vez con Claude' }}</button>
+        }
+      </div>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-2">
+      <!-- Imagen -->
+      <div class="card p-2">
+        @if (d.mime === 'application/pdf') {
+          <a [href]="urlImagen" target="_blank" class="btn-secundario w-full">Abrir PDF</a>
+        } @else {
+          <a [href]="urlImagen" target="_blank"><img [src]="urlImagen" alt="Documento" class="w-full rounded-lg" /></a>
+        }
+      </div>
+
+      <div class="space-y-4">
+        <!-- Validaciones -->
+        <div class="card">
+          <div class="flex items-center justify-between mb-3">
+            <p class="font-semibold">Revisión automática</p>
+            <span [class]="d.ocr_estado === 'ERROR' ? 'badge-alerta' : d.ocr_estado === 'PENDIENTE' ? 'badge-aviso' : 'badge-ok'">{{ d.ocr_estado }}</span>
+          </div>
+          @if (d.ocr_estado === 'PENDIENTE') {
+            <p class="text-sm text-slate-500">Todavía no se ha leído. Presiona "Leer otra vez con Claude".</p>
+          }
+          @if (d.ocr_estado === 'ERROR') { <p class="text-sm text-red-700">{{ d.ocr_texto }}</p> }
+          @for (v of d.ocr_campos?.validaciones ?? []; track $index) {
+            <p class="text-sm py-1" [class]="v.nivel === 'OK' ? 'text-emerald-800' : 'text-red-800 font-semibold'">
+              {{ v.nivel === 'OK' ? '✓' : '⚠️' }} {{ v.mensaje }}
+            </p>
+          }
+        </div>
+
+        <!-- Datos leídos -->
+        @if (d.ocr_campos?.campos; as campos) {
+          <div class="card p-0">
+            <p class="font-semibold px-5 pt-4 pb-2">Datos que leyó Claude</p>
+            <table class="tabla">
+              <tbody>
+                @for (c of campos | keyvalue; track c.key) {
+                  <tr><td class="text-slate-500 w-1/3">{{ c.key.replaceAll('_', ' ') }}</td><td class="whitespace-normal break-all">{{ texto(c.value) }}</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        <!-- Revisión humana -->
+        <div class="card space-y-3">
+          <p class="font-semibold">Revisión de una persona</p>
+          @if (d.ocr_campos?.revision; as rev) {
+            <p class="text-sm text-emerald-800">✓ Revisado el {{ rev.fecha | date: 'dd/MM/yyyy HH:mm' }}{{ rev.observacion ? ': ' + rev.observacion : '' }}</p>
+          }
+          <p class="text-sm text-slate-500">Compara la foto con los datos y confirma. Esto queda guardado para auditoría.</p>
+          <textarea class="input" rows="2" placeholder="Observación (opcional)" [(ngModel)]="observacion"></textarea>
+          <button class="btn-primario" (click)="marcarRevisado()">Confirmo que los datos están bien</button>
+        </div>
+      </div>
+    </div>
+  } @else {
+    <p class="text-slate-500">Cargando…</p>
+  }
+</div>

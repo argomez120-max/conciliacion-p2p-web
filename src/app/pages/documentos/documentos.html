@@ -1,0 +1,111 @@
+<div class="max-w-5xl mx-auto space-y-6">
+  <div>
+    <h1 class="titulo">Paso 2 · Subir fotos de DPI y depósitos</h1>
+    <p class="subtitulo">Claude lee cada foto, crea o completa al cliente y revisa que el depósito cuadre con la venta.</p>
+  </div>
+
+  <!-- Cómo nombrar -->
+  <div class="card bg-sky-50 border-sky-200">
+    <p class="font-semibold text-sky-900 mb-2">Cómo nombrar las fotos: <code>orden_dpi</code></p>
+    <div class="grid gap-2 md:grid-cols-3 text-sm">
+      @for (e of ejemplos; track e.nombre) {
+        <div class="rounded-lg bg-white px-3 py-2 border border-sky-100">
+          <p class="font-semibold text-sky-900">{{ e.que }}</p>
+          <p class="font-mono text-xs text-slate-600 break-all">{{ e.nombre }}</p>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Zona para soltar -->
+  <label class="card cursor-pointer border-2 border-dashed hover:border-emerald-400 hover:bg-emerald-50 transition block text-center py-10"
+         (dragover)="$event.preventDefault()" (drop)="soltar($event)">
+    <input type="file" multiple accept=".jpg,.jpeg,.png,.webp,.pdf" class="hidden" (change)="elegir($event)" />
+    <p class="text-3xl mb-2">📷</p>
+    <p class="font-semibold">Arrastra aquí las fotos o haz clic para elegirlas</p>
+    <p class="text-sm text-slate-500">Hasta 50 a la vez · JPG, PNG o PDF</p>
+  </label>
+
+  <!-- Archivos elegidos -->
+  @if (archivos().length) {
+    <div class="card space-y-4">
+      <div class="divide-y divide-slate-100">
+        @for (a of archivos(); track $index) {
+          <div class="flex items-center gap-3 py-2 text-sm">
+            <span class="flex-1 font-mono text-xs break-all">{{ a.archivo.name }}</span>
+            <span [class]="a.ok ? 'badge-ok' : 'badge-alerta'">{{ a.tipo }}</span>
+            <button class="text-slate-400 hover:text-red-600" (click)="quitar($index)" aria-label="Quitar">✕</button>
+          </div>
+        }
+      </div>
+      @if (validos.length < archivos().length) {
+        <p class="text-sm text-red-700">Los archivos en rojo no se subirán: cámbiales el nombre a <code>orden_dpi</code>.</p>
+      }
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <label class="flex items-center gap-2 text-sm">
+          <input type="checkbox" class="h-4 w-4 accent-emerald-600" [(ngModel)]="leerConOcr" />
+          Leer con Claude (OCR) al subir
+        </label>
+        <button class="btn-primario" (click)="subir()" [disabled]="subiendo() || !validos.length">
+          {{ subiendo() ? 'Subiendo y leyendo… (puede tardar)' : 'Subir ' + validos.length + ' archivo(s)' }}
+        </button>
+      </div>
+    </div>
+  }
+
+  <!-- Resultado de la subida -->
+  @if (resultado(); as r) {
+    <div class="card space-y-3">
+      <p class="font-semibold">Resultado: {{ r.correctos }} de {{ r.total }} subidos</p>
+      @for (x of r.resultados; track x.archivo) {
+        <div class="rounded-lg border px-3 py-2 text-sm" [class]="!x.ok || alertas(x).length ? 'border-red-200 bg-red-50' : 'border-emerald-200 bg-emerald-50'">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="font-mono text-xs break-all">{{ x.archivo }}</span>
+            @if (x.documento) { <a [routerLink]="['/documentos', x.documento.id]" class="text-emerald-700 font-semibold hover:underline">Ver →</a> }
+          </div>
+          @if (x.error) { <p class="text-red-700 mt-1">{{ x.error }}</p> }
+          @if (x.documento?.aviso) { <p class="text-slate-600 mt-1">{{ x.documento?.aviso }}</p> }
+          @if (x.documento?.ocr_estado === 'ERROR') { <p class="text-red-700 mt-1">El OCR falló: {{ x.documento?.ocr_texto }}</p> }
+          @for (v of x.documento?.ocr_campos?.validaciones ?? []; track $index) {
+            <p class="mt-1" [class]="v.nivel === 'OK' ? 'text-emerald-800' : 'text-red-800 font-semibold'">
+              {{ v.nivel === 'OK' ? '✓' : '⚠️' }} {{ v.mensaje }}
+            </p>
+          }
+        </div>
+      }
+      <div class="flex justify-end">
+        <a routerLink="/alertas" class="btn-primario">Siguiente: revisar alertas →</a>
+      </div>
+    </div>
+  }
+
+  <!-- Lista de documentos -->
+  <div class="card p-0 overflow-x-auto">
+    <div class="flex flex-wrap items-end justify-between gap-3 px-5 pt-4 pb-3">
+      <p class="font-semibold">Documentos guardados</p>
+      <div class="flex gap-2">
+        <input class="input w-64" placeholder="Buscar por número de orden" [(ngModel)]="filtroOrden" (keyup.enter)="cargarLista()" />
+        <button class="btn-secundario" (click)="cargarLista()">Buscar</button>
+      </div>
+    </div>
+    <table class="tabla">
+      <thead><tr><th>Subido</th><th>Tipo</th><th>Orden</th><th>Cliente</th><th>OCR</th><th></th></tr></thead>
+      <tbody>
+        @for (d of lista(); track d.id) {
+          <tr>
+            <td>{{ d.creado_en | date: 'dd/MM HH:mm' }}</td>
+            <td>{{ d.tipo }}</td>
+            <td class="font-mono text-xs">{{ d.order_number }}@if (d.order_number) {<app-copiar [texto]="d.order_number" />}</td>
+            <td>{{ d.nombre_completo || d.dpi || '—' }}</td>
+            <td>
+              <span [class]="d.ocr_estado === 'ERROR' ? 'badge-alerta' : d.ocr_estado === 'PENDIENTE' ? 'badge-aviso' : 'badge-ok'">{{ d.ocr_estado }}</span>
+            </td>
+            <td><a [routerLink]="['/documentos', d.id]" class="text-emerald-700 font-semibold hover:underline">Ver</a></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="text-center text-slate-500 py-6">No hay documentos.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

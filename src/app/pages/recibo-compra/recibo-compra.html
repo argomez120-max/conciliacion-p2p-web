@@ -1,0 +1,129 @@
+@if (datos(); as d) {
+  <div class="max-w-4xl mx-auto space-y-4 print:max-w-none">
+    <div class="flex flex-wrap items-center justify-between gap-2 print:hidden">
+      <a routerLink="/compras" class="text-sm text-slate-500 hover:underline">← Compras</a>
+      <div class="flex gap-2">
+        <a [routerLink]="['/compras', d.compra.transaction_id, 'origen-fondos']" class="btn-secundario">Formato de origen de fondos</a>
+        <button class="btn-primario" (click)="imprimir()">🖨️ Imprimir / Guardar PDF</button>
+      </div>
+    </div>
+    @if (!d.comprobantes.length) {
+      <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 print:hidden">Esta compra no tiene comprobante bancario: súbelo en Compras → columna Pago y el recibo se llena solo.</p>
+    }
+
+    <div class="bg-white text-[13px] print:text-[11.5px] text-slate-900 shadow-sm ring-1 ring-slate-200 p-8 print:shadow-none print:ring-0 print:p-0">
+      <!-- Encabezado -->
+      <div class="flex items-start justify-between border-b-2 border-slate-900 pb-3">
+        <div>
+          <p class="text-xl font-bold tracking-wide">RECIBO DE COMPRA</p>
+          <p class="text-slate-600">Compra de {{ d.compra.moneda_recibe || 'USDC' }} · Operación P2P</p>
+          @if (d.titular.nombre_comercial) { <p class="text-slate-600">{{ d.titular.nombre_comercial }}</p> }
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-slate-500">No. de transacción</p>
+          <p class="font-mono font-bold">{{ d.compra.transaction_id }}</p>
+          <p class="mt-1 text-xs text-slate-500">Fecha</p>
+          <p>{{ d.compra.fecha_hora | date: 'dd/MM/yyyy HH:mm' }}</p>
+        </div>
+      </div>
+
+      <div class="mt-4 grid gap-6 md:grid-cols-[1fr_260px] print:grid-cols-[1fr_230px]">
+        <div class="space-y-4">
+          <!-- Monto -->
+          <div class="rounded-lg border-2 border-slate-900 p-3">
+            <div class="flex items-baseline justify-between">
+              <span class="text-xs font-semibold uppercase text-slate-500">Total pagado</span>
+              <span class="text-2xl font-bold">Q{{ d.compra.monto_envio | number: '1.2-2' }}</span>
+            </div>
+            <p class="mt-1 text-xs font-semibold">{{ letras() }}</p>
+          </div>
+
+          <p class="text-justify leading-relaxed">
+            Se hace constar que <strong>{{ pagador() || '______________________' }}</strong> pagó a
+            <strong>{{ d.compra.beneficiario || pago()?.['beneficiario'] || '______________________' }}</strong>
+            la cantidad de <strong>{{ letras() }} (Q{{ d.compra.monto_envio | number: '1.2-2' }})</strong>
+            por la compra de <strong>{{ d.compra.monto_recibe | number: '1.2-2' }} {{ d.compra.moneda_recibe }}</strong>,
+            mediante transferencia bancaria con código de autorización
+            <strong class="font-mono">{{ d.compra.no_autorizacion || pago()?.['numero_comprobante'] || '________' }}</strong>.
+          </p>
+
+          <!-- Pagó / Recibió -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-lg border border-slate-300 p-3 space-y-0.5">
+              <p class="text-[11px] font-bold uppercase text-slate-500">Pagó (comprador)</p>
+              <p class="font-semibold">{{ pagador() || '—' }}</p>
+              <p>{{ d.compra.banco_origen || pago()?.['banco_emisor'] || '—' }}
+                @if (pago()?.['tipo_cuenta_origen']) { · {{ pago()?.['tipo_cuenta_origen'] === 'AHORRO' ? 'Ahorro' : 'Monetaria' }} }</p>
+              <p class="font-mono">{{ d.compra.cuenta_origen || pago()?.['cuenta_origen'] || '—' }}</p>
+              @if (d.titular.nit) { <p class="text-xs text-slate-500">NIT {{ d.titular.nit }}</p> }
+            </div>
+            <div class="rounded-lg border border-slate-300 p-3 space-y-0.5">
+              <p class="text-[11px] font-bold uppercase text-slate-500">Recibió (vendedor)</p>
+              <p class="font-semibold">{{ d.compra.beneficiario || pago()?.['beneficiario'] || '—' }}</p>
+              <p>{{ d.compra.banco_destino || pago()?.['banco_destino'] || '—' }}
+                @if (d.compra.tipo_cuenta_destino) { · {{ d.compra.tipo_cuenta_destino === 'MONETARIA' ? 'Monetaria' : 'Ahorro' }} }</p>
+              <p class="font-mono">{{ d.compra.cuenta_destino || pago()?.['cuenta_destino'] || '—' }}</p>
+              @if (d.compra.peer) { <p class="text-xs text-slate-500">Usuario: {{ d.compra.peer }}</p> }
+            </div>
+          </div>
+
+          <!-- Detalle -->
+          <table class="tabla-of">
+            <tr><th>Concepto</th><td>Compra de {{ d.compra.moneda_recibe }} (activo virtual)</td></tr>
+            <tr><th>Cantidad recibida</th><td>{{ d.compra.monto_recibe | number: '1.2-6' }} {{ d.compra.moneda_recibe }}</td></tr>
+            <tr><th>Tipo de cambio</th><td>Q{{ d.compra.costo_unitario | number: '1.4-4' }} por {{ d.compra.moneda_recibe }}</td></tr>
+            <tr><th>Total pagado</th><td class="font-semibold">Q{{ d.compra.monto_envio | number: '1.2-2' }}</td></tr>
+            <tr><th>Forma de pago</th><td>Transferencia bancaria</td></tr>
+            <tr><th>Código de autorización</th><td class="font-mono">{{ d.compra.no_autorizacion || pago()?.['numero_comprobante'] || '—' }}</td></tr>
+            <tr><th>Fecha y hora del pago</th><td>{{ pago()?.['fecha_hora'] || (d.compra.fecha_hora | date: 'dd/MM/yyyy HH:mm') }}</td></tr>
+            <tr><th>Estado en la plataforma</th><td>{{ d.compra.estado }}</td></tr>
+          </table>
+
+          <!-- Verificación -->
+          @if (validaciones().length) {
+            <div class="rounded-lg bg-slate-50 p-3 print:bg-white print:border print:border-slate-300">
+              <p class="text-[11px] font-bold uppercase text-slate-500 mb-1">Verificación del comprobante</p>
+              @for (v of validaciones(); track $index) {
+                <p class="text-xs" [class]="v.nivel === 'OK' ? 'text-emerald-800' : 'text-red-700 font-semibold'">{{ v.nivel === 'OK' ? '✓' : '⚠' }} {{ v.mensaje }}</p>
+              }
+            </div>
+          }
+        </div>
+
+        <!-- Comprobante del banco -->
+        <div>
+          <p class="text-[11px] font-bold uppercase text-slate-500 mb-1">Comprobante bancario</p>
+          @for (c of d.comprobantes; track c.id) {
+            @if (c.mime.startsWith('image/')) {
+              <img [src]="urlArchivo(c.id)" [alt]="c.nombre" class="w-full border border-slate-300 rounded" />
+            } @else {
+              <a [href]="urlArchivo(c.id)" target="_blank" class="text-emerald-700 underline">{{ c.nombre }} (PDF)</a>
+            }
+          } @empty {
+            <div class="flex h-40 items-center justify-center rounded border-2 border-dashed border-slate-300 text-slate-400 text-xs">Sin comprobante</div>
+          }
+        </div>
+      </div>
+
+      <!-- Firmas digitales: la tuya es la autorización del banco; la del vendedor, su confirmación de recibido en la plataforma -->
+      <div class="mt-10 grid grid-cols-2 gap-10 text-center">
+        <div>
+          <p class="font-semibold">{{ pagador() || '______________________' }}</p>
+          <div class="border-t border-slate-900 pt-1">Pagó (comprador)</div>
+          <p class="mt-1 text-[11px] text-slate-600">Firma digital: autorización bancaria
+            <strong class="font-mono text-slate-900">{{ d.compra.no_autorizacion || pago()?.['numero_comprobante'] || '________' }}</strong></p>
+          <p class="text-[11px] text-slate-500">{{ d.compra.banco_origen || pago()?.['banco_emisor'] }} · {{ pago()?.['fecha_hora'] || (d.compra.fecha_hora | date: 'dd/MM/yyyy HH:mm') }}</p>
+        </div>
+        <div>
+          <p class="font-semibold">{{ d.compra.beneficiario || pago()?.['beneficiario'] || '______________________' }}</p>
+          <div class="border-t border-slate-900 pt-1">Recibió (vendedor)</div>
+          <p class="mt-1 text-[11px] text-slate-600">Firma digital: confirmó de recibido, ID
+            <strong class="font-mono text-slate-900">{{ d.compra.transaction_id }}</strong></p>
+          <p class="text-[11px] text-slate-500">@if (d.compra.peer) {Usuario {{ d.compra.peer }} · }{{ confirmado() || (d.compra.fecha_hora | date: 'dd/MM/yyyy HH:mm') }}</p>
+        </div>
+      </div>
+
+      <p class="mt-6 text-[10px] text-slate-400">Generado el {{ hoy | date: 'dd/MM/yyyy HH:mm' }} · Conciliación P2P</p>
+    </div>
+  </div>
+}

@@ -1,0 +1,35 @@
+<div class="max-w-6xl mx-auto space-y-6">
+  <div class="flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="titulo">Clientes</h1>
+      <p class="subtitulo">Expedientes de Conoce a tu Cliente. Se crean solos al subir la foto del DPI, o a mano aquí.</p>
+    </div>
+    <a routerLink="/clientes/nuevo" class="btn-primario">+ Nuevo cliente</a>
+  </div>
+
+  <div class="flex gap-2">
+    <input class="input" placeholder="Buscar por nombre o DPI" [(ngModel)]="texto" (keyup.enter)="buscar()" />
+    <button class="btn-secundario" (click)="buscar()">Buscar</button>
+  </div>
+
+  <div class="card p-0 overflow-x-auto">
+    <table class="tabla">
+      <thead><tr><th>Nombre</th><th>DPI</th><th>Tipo</th><th>Nac.</th><th>Vence DPI</th><th>Listas</th><th>Riesgo</th></tr></thead>
+      <tbody>
+        @for (c of lista(); track c.id) {
+          <tr class="cursor-pointer" [routerLink]="['/clientes', c.dpi]">
+            <td class="font-semibold">{{ c.nombre_completo }}</td>
+            <td class="font-mono text-xs">{{ c.dpi }}</td>
+            <td class="text-xs">{{ c.tipo_dpi === 'PASAPORTE' ? 'Pasaporte' : c.tipo_dpi === 'EXTRANJERO_DOMICILIADO' ? 'Extranjero' : 'Guatemalteco' }}</td>
+            <td>{{ c.nacionalidad || '—' }}</td>
+            <td>{{ c.fecha_vencimiento ? (c.fecha_vencimiento | date: 'dd/MM/yyyy') : '—' }}</td>
+            <td>@if (c.verificado_listas) { <span class="badge-ok">Verificado</span> } @else { <span class="badge-aviso">Pendiente</span> }</td>
+            <td><span [class]="claseRiesgo(c.nivel_riesgo)">{{ c.nivel_riesgo || 'Sin calcular' }}</span></td>
+          </tr>
+        } @empty {
+          <tr><td colspan="7" class="text-center text-slate-500 py-6">No hay clientes.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

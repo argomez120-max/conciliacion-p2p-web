@@ -1,0 +1,123 @@
+<div class="max-w-5xl mx-auto space-y-6">
+  <div>
+    <h1 class="titulo">Saldos del día</h1>
+    <p class="subtitulo">Elige el banco, escribe cuánto tienes y guarda. La fecha se pone sola (hoy).</p>
+  </div>
+
+  <!-- Anotar: banco + monto -->
+  <div class="card space-y-4">
+    <div class="grid gap-3 md:grid-cols-[1fr_1fr_auto] items-end">
+      <div>
+        <label class="label" for="banco">Banco / billetera</label>
+        <select id="banco" class="input" [(ngModel)]="cuentaElegida">
+          <option value="">Elige…</option>
+          @for (c of cuentas(); track c.id) {
+            <option [value]="c.nombre">{{ c.nombre }}</option>
+          }
+        </select>
+      </div>
+      <div>
+        <label class="label" for="monto">Saldo en quetzales</label>
+        <div class="relative">
+          <span class="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">Q</span>
+          <input id="monto" class="input pl-7 text-right" inputmode="decimal" placeholder="0.00" [(ngModel)]="monto" (keyup.enter)="guardar()" />
+        </div>
+      </div>
+      <button class="btn-primario" (click)="guardar()" [disabled]="guardando()">{{ guardando() ? 'Guardando…' : 'Guardar' }}</button>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Fecha: <strong>hoy, {{ hoy | date: 'dd/MM/yyyy' }}</strong> (automática). Si vuelves a guardar el mismo banco, se corrige.</span>
+      @if (!agregandoBanco()) {
+        <button class="text-emerald-700 font-semibold hover:underline" (click)="agregandoBanco.set(true)">+ Agregar otro banco</button>
+      }
+    </div>
+    @if (agregandoBanco()) {
+      <div class="grid gap-2 md:grid-cols-[1fr_auto_auto] items-end rounded-lg bg-slate-50 p-3">
+        <div><label class="label" for="nb">Nombre del banco o billetera nuevo</label><input id="nb" class="input" [(ngModel)]="bancoNuevo" (keyup.enter)="agregarBanco()" /></div>
+        <button class="btn-primario" (click)="agregarBanco()">Agregar</button>
+        <button class="btn-secundario" (click)="agregandoBanco.set(false)">Cancelar</button>
+      </div>
+    }
+  </div>
+
+  <!-- Tabla del día -->
+  <div class="card p-0 overflow-x-auto">
+    <div class="flex flex-wrap items-end justify-between gap-3 px-5 pt-4 pb-3">
+      <p class="font-semibold">Saldos anotados</p>
+      <div class="flex items-end gap-2">
+        <div><label class="label" for="fv">Ver día</label><input id="fv" type="date" class="input" [(ngModel)]="fechaVista" (change)="cargarDia()" /></div>
+        <label class="btn-secundario" [class.opacity-50]="subiendo()">
+          <input type="file" accept=".xlsx" class="hidden" (change)="subirExcel($event)" [disabled]="subiendo()" />
+          {{ subiendo() ? 'Subiendo…' : 'Subir Excel' }}
+        </label>
+      </div>
+    </div>
+
+    @if (dia(); as d) {
+      <table class="tabla">
+        <thead><tr><th>Banco / billetera</th><th class="num">Saldo</th><th>Hora</th><th></th></tr></thead>
+        <tbody>
+          @for (a of d.anotados; track a.cuenta) {
+            <tr>
+              <td class="font-semibold">{{ a.cuenta }}</td>
+              <td class="num">
+                @if (a.saldo === null) { <span class="text-slate-400">—</span> }
+                @else { Q{{ a.saldo | number: '1.2-2' }} }
+              </td>
+              <td class="text-slate-500">{{ a.hora }}</td>
+              <td class="text-right">
+                @if (d.fecha === hoy) { <button class="text-xs text-emerald-700 font-semibold hover:underline mr-3" (click)="editar(a)">Corregir</button> }
+                <button class="text-xs text-red-600 hover:underline" (click)="borrar(a)">Borrar</button>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="4" class="text-center text-slate-500 py-6">No hay saldos anotados este día.</td></tr>
+          }
+        </tbody>
+        @if (d.anotados.length) {
+          <tfoot>
+            <tr class="font-bold bg-slate-50">
+              <td class="px-3 py-2">Total</td><td class="num px-3 py-2">Q{{ d.total_gtq | number: '1.2-2' }}</td><td colspan="2"></td>
+            </tr>
+          </tfoot>
+        }
+      </table>
+      @if (d.faltan.length) {
+        <div class="px-5 py-3 text-sm text-slate-600 border-t border-slate-100">
+          Faltan por anotar:
+          @for (f of d.faltan; track f) { <span class="badge-aviso ml-1">{{ f }}</span> }
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Gráfica -->
+  <div class="card">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <p class="font-semibold">Total en bancos y billeteras (Q)</p>
+      <select class="input w-auto" [(ngModel)]="dias" (change)="cargarHistorial()">
+        <option [ngValue]="30">Últimos 30 días</option>
+        <option [ngValue]="90">Últimos 90 días</option>
+        <option [ngValue]="365">Último año</option>
+      </select>
+    </div>
+    @if (grafica(); as g) {
+      <svg [attr.viewBox]="'0 0 ' + ancho + ' ' + alto" class="w-full h-auto" role="img" aria-label="Total en bancos por día">
+        @for (gu of g.guias; track $index) {
+          <line [attr.x1]="margen.izq" [attr.x2]="ancho - margen.der" [attr.y1]="gu.y" [attr.y2]="gu.y" class="stroke-slate-200" stroke-dasharray="4 4" />
+          <text [attr.x]="margen.izq - 8" [attr.y]="gu.y + 4" text-anchor="end" class="fill-slate-400 text-[11px]">Q{{ gu.texto | number: '1.0-0' }}</text>
+        }
+        <polygon [attr.points]="g.area" class="fill-emerald-100" />
+        <polyline [attr.points]="g.linea" fill="none" class="stroke-emerald-600" stroke-width="2.5" />
+        @for (p of g.puntos; track p.fecha) {
+          <circle [attr.cx]="p.x" [attr.cy]="p.y" r="4" class="fill-emerald-600"><title>{{ p.fecha }}: Q{{ p.valor | number: '1.2-2' }}</title></circle>
+        }
+        @for (e of g.etiquetas; track e.fecha) {
+          <text [attr.x]="e.x" [attr.y]="alto - 8" text-anchor="middle" class="fill-slate-500 text-[11px]">{{ e.fecha | date: 'dd/MM' }}</text>
+        }
+      </svg>
+    } @else {
+      <p class="text-sm text-slate-500 py-8 text-center">Todavía no hay saldos anotados en estas fechas.</p>
+    }
+  </div>
+</div>
